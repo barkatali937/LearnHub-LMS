@@ -1,6 +1,6 @@
 # LearnHub – Learning Management System
 
-A starter MERN project for a 2-student, project-based OJT.
+A starter MERN project for a student, project-based OJT.
 
 ## Requirements
 - Node.js (LTS)
