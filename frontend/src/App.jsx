@@ -1,6 +1,11 @@
-import { useEffect, useState } from "react";
 
-function App() {
+import { useEffect, useState } from "react";
+import { Routes, Route, Link } from "react-router-dom";
+import Login from "./pages/Login.jsx";
+import Dashboard from "./pages/Dashboard.jsx";
+import ProtectedRoute from "./components/ProtectedRoute.jsx";
+
+function Home() {
   const [apiStatus, setApiStatus] = useState("Checking backend...");
 
   useEffect(() => {
@@ -10,14 +15,19 @@ function App() {
         return response.json();
       })
       .then((data) => setApiStatus(`${data.service}: ${data.status}`))
-      .catch(() => setApiStatus("Backend not connected. Start the backend server."));
+      .catch(() =>
+        setApiStatus("Backend not connected. Start the backend server.")
+      );
   }, []);
 
   return (
     <main className="page">
       <nav className="navbar">
-        <a className="brand" href="/">LearnHub<span>.</span></a>
-        <span className="nav-label">Learning Management System</span>
+        <Link className="brand" to="/">LearnHub<span>.</span></Link>
+        <div>
+          <span className="nav-label">Learning Management System</span>
+          <Link to="/login" className="login-link">Sign In</Link>
+        </div>
       </nav>
 
       <section className="hero">
@@ -31,6 +41,7 @@ function App() {
           <span className={`status-dot ${apiStatus.includes("OK") ? "online" : ""}`} />
           {apiStatus}
         </div>
+        <Link to="/login" className="login-link">Get Started</Link>
       </section>
 
       <section className="modules">
@@ -39,11 +50,13 @@ function App() {
           <h2>Student</h2>
           <p>Explore courses, access learning materials, submit assignments, and track progress.</p>
         </article>
+
         <article className="module-card">
           <div className="module-icon">📚</div>
           <h2>Teacher</h2>
           <p>Create courses, share resources, prepare quizzes, and review student work.</p>
         </article>
+
         <article className="module-card">
           <div className="module-icon">⚙️</div>
           <h2>Admin</h2>
@@ -51,8 +64,31 @@ function App() {
         </article>
       </section>
 
-      <footer>LearnHub LMS · OJT Project Starter</footer>
+      <footer>LearnHub LMS · OJT Project</footer>
     </main>
+  );
+}
+
+function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<Home />} />
+      <Route path="/login" element={<Login />} />
+
+      <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
+        <Route path="/admin" element={<Dashboard role="admin" />} />
+      </Route>
+
+      <Route element={<ProtectedRoute allowedRoles={["teacher"]} />}>
+        <Route path="/teacher" element={<Dashboard role="teacher" />} />
+      </Route>
+
+      <Route element={<ProtectedRoute allowedRoles={["student"]} />}>
+        <Route path="/student" element={<Dashboard role="student" />} />
+      </Route>
+
+      <Route path="*" element={<h1>404 - Page Not Found</h1>} />
+    </Routes>
   );
 }
 
