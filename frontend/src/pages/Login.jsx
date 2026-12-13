@@ -86,6 +86,9 @@ function Login() {
                         {loading ? "Signing in..." : "Sign In"}
                     </button>
                 </form>
+                <p className="auth-switch">
+                    Don't have an account? <Link to="/register">Create Account</Link>
+                </p>
                 <Link to="/" className="back-home-link">
                     ← Back to Home
                 </Link>

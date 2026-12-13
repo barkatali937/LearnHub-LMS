@@ -292,3 +292,26 @@ footer { padding: 22px 0; border-top: 1px solid rgba(148, 163, 184, .16); color:
 .back-home-link:hover {
   color: #93c5fd;
 }
+/* Registration Page */
+.auth-switch {
+  margin: 22px 0 0;
+  color: #94a3b8;
+  text-align: center;
+  font-size: 13px;
+}
+
+.auth-switch a {
+  color: #60a5fa;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-switch a:hover {
+  color: #93c5fd;
+}
+
+.auth-success {
+  margin: 5px 0;
+  color: #34d399;
+  font-size: 13px;
+}
