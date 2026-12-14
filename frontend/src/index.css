@@ -202,6 +202,21 @@ footer { padding: 22px 0; border-top: 1px solid rgba(148, 163, 184, .16); color:
   background: #1d4ed8;
 }
 
+.register-link {
+  display: inline-block;
+  margin-left: 18px;
+  padding: 10px 17px;
+  border-radius: 8px;
+  background: #2563eb;
+  color: white;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.register-link:hover {
+  background: #1d4ed8;
+}
 @media (max-width: 480px) {
   .auth-card {
     padding: 28px 22px;

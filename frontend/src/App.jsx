@@ -42,7 +42,7 @@ function Home() {
           <span className={`status-dot ${apiStatus.includes("OK") ? "online" : ""}`} />
           {apiStatus}
         </div>
-        <Link to="/login" className="login-link">Get Started</Link>
+        <Link to="/register" className="register-link">Get Started</Link>
       </section>
 
       <section className="modules">
