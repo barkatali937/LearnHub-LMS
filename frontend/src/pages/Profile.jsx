@@ -18,6 +18,7 @@ function Profile() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
 
   const headers = {
     Authorization: `Bearer ${token}`,
@@ -104,6 +105,7 @@ function Profile() {
 
       login(updatedUser, token);
       setProfile(updatedUser);
+      setName(updatedUser.name);
       setPreview(updatedUser.profileImage || "");
       setMessage("Profile updated successfully.");
     } catch (err) {
@@ -117,6 +119,7 @@ function Profile() {
     e.preventDefault();
     setError("");
     setMessage("");
+    setChangingPassword(true);
 
     try {
       const response = await fetch(`${API}/api/profile/change-password`, {
@@ -136,110 +139,245 @@ function Profile() {
       setMessage("Password changed. Please log in again.");
     } catch (err) {
       setError(err.message || "Unable to change password.");
+    } finally {
+      setChangingPassword(false);
     }
   };
 
-  if (loading) return <main className="page"><p>Loading profile...</p></main>;
+  if (loading) {
+    return (
+      <main className="profile-page">
+        <div className="profile-loading">Loading your profile...</div>
+      </main>
+    );
+  }
 
   if (!profile) {
     return (
-      <main className="page">
-        <p className="auth-error">{error || "Profile unavailable."}</p>
-        <Link to="/">Back Home</Link>
+      <main className="profile-page">
+        <div className="profile-loading">
+          <p>{error || "Profile unavailable."}</p>
+          <Link to="/">Back Home</Link>
+        </div>
       </main>
     );
   }
 
   return (
-    <main className="page profile-page">
-      <nav className="navbar">
-        <Link className="brand" to="/">LearnHub<span>.</span></Link>
-        <Link to={`/${profile.role}`} className="login-link">
-          Back to Dashboard
-        </Link>
-      </nav>
+    <main className="profile-page">
+      <div className="profile-layout">
 
-      <section className="profile-container">
-        <div className="profile-heading">
-          <div className="eyebrow">ACCOUNT SETTINGS</div>
-          <h1>My Profile</h1>
-          <p>Manage your personal information and account security.</p>
-        </div>
+        <header className="profile-topbar">
+          <Link className="profile-brand" to="/">
+            LearnHub<span>.</span>
+          </Link>
 
-        {message && <p className="auth-success">{message}</p>}
-        {error && <p className="auth-error">{error}</p>}
+          <Link to={`/${profile.role}`} className="profile-back-link">
+            ← Back to Dashboard
+          </Link>
+        </header>
 
-        <form className="profile-card" onSubmit={handleSaveProfile}>
-          <h2>Personal Information</h2>
+        <section className="profile-content">
 
-          <div className="profile-avatar-section">
-            <div className="profile-avatar">
+          <div className="profile-heading">
+            <div>
+              <span className="profile-eyebrow">ACCOUNT SETTINGS</span>
+              <h1>My Profile</h1>
+              <p>Manage your personal information and account security.</p>
+            </div>
+            <div className="profile-heading-icon">⚙️</div>
+          </div>
+
+          {message && (
+            <div className="profile-alert profile-alert-success">
+              <span>✓</span> {message}
+            </div>
+          )}
+
+          {error && (
+            <div className="profile-alert profile-alert-error">
+              <span>!</span> {error}
+            </div>
+          )}
+
+          <div className="profile-summary-card">
+            <div className="profile-summary-avatar">
               {preview ? (
                 <img
-                  src={preview.startsWith("blob:") ? preview : `${API}${preview}`}
+                  src={
+                    preview.startsWith("blob:")
+                      ? preview
+                      : `${API}${preview}`
+                  }
                   alt="Profile"
                 />
               ) : (
-                <span>{profile.name?.charAt(0)?.toUpperCase()}</span>
+                <span>{profile.name?.charAt(0)?.toUpperCase() || "U"}</span>
               )}
             </div>
 
-            <label className="profile-upload-button">
-              Change Photo
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleImageChange}
-                hidden
-              />
-            </label>
-            <small>JPG, PNG or WEBP · Maximum 2 MB</small>
+            <div className="profile-summary-info">
+              <span className="profile-summary-label">YOUR ACCOUNT</span>
+              <h2>{profile.name}</h2>
+              <p>{profile.email}</p>
+              <span className="profile-role-badge">
+                {profile.role}
+              </span>
+            </div>
           </div>
 
-          <label htmlFor="profile-name">Full Name</label>
-          <input
-            id="profile-name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-          />
+          <div className="profile-settings-grid">
 
-          <label>Email Address</label>
-          <input value={profile.email} readOnly />
+            <form
+              className="profile-settings-card"
+              onSubmit={handleSaveProfile}
+            >
+              <div className="profile-card-heading">
+                <div className="profile-card-icon">👤</div>
+                <div>
+                  <h2>Personal Information</h2>
+                  <p>Update your profile details.</p>
+                </div>
+              </div>
 
-          <label>Account Role</label>
-          <input value={profile.role.toUpperCase()} readOnly />
+              <div className="profile-photo-upload">
+                <div className="profile-photo-preview">
+                  {preview ? (
+                    <img
+                      src={
+                        preview.startsWith("blob:")
+                          ? preview
+                          : `${API}${preview}`
+                      }
+                      alt="Profile"
+                    />
+                  ) : (
+                    <span>{profile.name?.charAt(0)?.toUpperCase() || "U"}</span>
+                  )}
+                </div>
 
-          <button type="submit" disabled={saving}>
-            {saving ? "Saving..." : "Save Changes"}
-          </button>
-        </form>
+                <div className="profile-photo-details">
+                  <strong>Profile Photo</strong>
+                  <p>Choose a photo for your account.</p>
 
-        <form className="profile-card" onSubmit={handleChangePassword}>
-          <h2>Change Password</h2>
+                  <label className="profile-upload-button">
+                    Change Photo
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      hidden
+                      onChange={handleImageChange}
+                    />
+                  </label>
 
-          <label htmlFor="current-password">Current Password</label>
-          <input
-            id="current-password"
-            type="password"
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-            required
-          />
+                  <small>JPG, PNG or WEBP · Maximum 2 MB</small>
+                </div>
+              </div>
 
-          <label htmlFor="new-password">New Password</label>
-          <input
-            id="new-password"
-            type="password"
-            minLength={8}
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            required
-          />
+              <div className="profile-form-divider" />
 
-          <button type="submit">Update Password</button>
-        </form>
-      </section>
+              <div className="profile-field">
+                <label htmlFor="profile-name">Full Name</label>
+                <input
+                  id="profile-name"
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Enter your full name"
+                  required
+                />
+              </div>
+
+              <div className="profile-field">
+                <label>Email Address</label>
+                <input
+                  type="email"
+                  value={profile.email}
+                  readOnly
+                />
+                <small>Email address cannot be changed.</small>
+              </div>
+
+              <div className="profile-field">
+                <label>Account Role</label>
+                <input
+                  type="text"
+                  value={profile.role.toUpperCase()}
+                  readOnly
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="profile-save-button"
+                disabled={saving}
+              >
+                {saving ? "Saving Changes..." : "Save Changes →"}
+              </button>
+            </form>
+
+            <form
+              className="profile-settings-card password-settings-card"
+              onSubmit={handleChangePassword}
+            >
+              <div className="profile-card-heading">
+                <div className="profile-card-icon password-icon">🔒</div>
+                <div>
+                  <h2>Change Password</h2>
+                  <p>Keep your account secure.</p>
+                </div>
+              </div>
+
+              <div className="password-security-note">
+                <span>🛡️</span>
+                <p>
+                  Use a strong password with at least 8 characters
+                  to protect your account.
+                </p>
+              </div>
+
+              <div className="profile-field">
+                <label htmlFor="current-password">
+                  Current Password
+                </label>
+                <input
+                  id="current-password"
+                  type="password"
+                  autoComplete="current-password"
+                  placeholder="Enter current password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="profile-field">
+                <label htmlFor="new-password">New Password</label>
+                <input
+                  id="new-password"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={8}
+                  placeholder="Enter new password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  required
+                />
+                <small>Minimum 8 characters.</small>
+              </div>
+
+              <button
+                type="submit"
+                className="profile-password-button"
+                disabled={changingPassword}
+              >
+                {changingPassword ? "Updating..." : "Update Password →"}
+              </button>
+            </form>
+
+          </div>
+        </section>
+      </div>
     </main>
   );
 }

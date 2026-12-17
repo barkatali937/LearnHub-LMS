@@ -15,13 +15,11 @@ function Dashboard({ role }) {
   const [levelFilter, setLevelFilter] = useState("all");
   const [selectedTask, setSelectedTask] = useState(null);
 
-  // Student Submission States
   const [answer, setAnswer] = useState("");
   const [selectedFile, setSelectedFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [submissionMessage, setSubmissionMessage] = useState("");
 
-  // Teacher Review States
   const [submissions, setSubmissions] = useState([]);
   const [submissionStatusFilter, setSubmissionStatusFilter] = useState("all");
   const [reviewLoading, setReviewLoading] = useState(false);
@@ -31,6 +29,7 @@ function Dashboard({ role }) {
   const [feedback, setFeedback] = useState("");
   const [reviewMessage, setReviewMessage] = useState("");
   const [reviewing, setReviewing] = useState(false);
+  const [activeMenu, setActiveMenu] = useState("overview");
 
   const dashboardData = {
     admin: {
@@ -67,12 +66,28 @@ function Dashboard({ role }) {
 
   const data = dashboardData[role];
 
+  const navigationItems = {
+    admin: [
+      { label: "Overview", icon: "▦", target: "overview" },
+      { label: "Submissions", icon: "▤", target: "submissions" },
+    ],
+    teacher: [
+      { label: "Overview", icon: "▦", target: "overview" },
+      { label: "Performance", icon: "◉", target: "performance" },
+      { label: "Submissions", icon: "▤", target: "submissions" },
+    ],
+    student: [
+      { label: "Overview", icon: "▦", target: "overview" },
+      { label: "My Progress", icon: "◉", target: "progress" },
+      { label: "Available Tasks", icon: "▤", target: "tasks" },
+    ],
+  };
+
   const handleLogout = () => {
     logout();
     navigate("/login");
   };
 
-  // Student: Submit or Resubmit Task
   const handleSubmission = async (taskId) => {
     if (!answer.trim() && !selectedFile) {
       setSubmissionMessage("Please enter an answer or select a file.");
@@ -82,28 +97,18 @@ function Dashboard({ role }) {
     const formData = new FormData();
     formData.append("taskId", taskId);
 
-    if (answer.trim()) {
-      formData.append("answer", answer);
-    }
-
-    if (selectedFile) {
-      formData.append("file", selectedFile);
-    }
+    if (answer.trim()) formData.append("answer", answer);
+    if (selectedFile) formData.append("file", selectedFile);
 
     setSubmitting(true);
     setSubmissionMessage("");
 
     try {
-      const response = await fetch(
-        "http://localhost:5000/api/submissions",
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          body: formData,
-        }
-      );
+      const response = await fetch("http://localhost:5000/api/submissions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
 
       const result = await response.json();
 
@@ -123,24 +128,16 @@ function Dashboard({ role }) {
     }
   };
 
-  // Student: Fetch Own Submissions
   const fetchStudentSubmissions = async () => {
     try {
-      const response = await fetch(
-        "http://localhost:5000/api/submissions",
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      const response = await fetch("http://localhost:5000/api/submissions", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
 
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          result.message || "Unable to load your submissions."
-        );
+        throw new Error(result.message || "Unable to load your submissions.");
       }
 
       setSubmissions(result.submissions || []);
@@ -149,7 +146,6 @@ function Dashboard({ role }) {
     }
   };
 
-  // Student: Fetch Tasks and Domains
   useEffect(() => {
     if (role !== "student" || !token) return;
 
@@ -158,14 +154,9 @@ function Dashboard({ role }) {
       setError("");
 
       try {
-        const taskResponse = await fetch(
-          "http://localhost:5000/api/tasks",
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
+        const taskResponse = await fetch("http://localhost:5000/api/tasks", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
 
         const taskResult = await taskResponse.json();
 
@@ -175,14 +166,9 @@ function Dashboard({ role }) {
 
         setTasks(taskResult.tasks || []);
 
-        const domainResponse = await fetch(
-          "http://localhost:5000/api/domains",
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
+        const domainResponse = await fetch("http://localhost:5000/api/domains", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
 
         const domainResult = await domainResponse.json();
 
@@ -191,7 +177,6 @@ function Dashboard({ role }) {
         }
 
         setDomains(domainResult.domains || []);
-
         await fetchStudentSubmissions();
       } catch (err) {
         setError(err.message || "Something went wrong.");
@@ -203,7 +188,6 @@ function Dashboard({ role }) {
     fetchStudentData();
   }, [role, token]);
 
-  // Teacher/Admin: Fetch Student Submissions
   useEffect(() => {
     if ((role !== "teacher" && role !== "admin") || !token) return;
 
@@ -212,14 +196,9 @@ function Dashboard({ role }) {
       setReviewError("");
 
       try {
-        const response = await fetch(
-          "http://localhost:5000/api/submissions",
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
+        const response = await fetch("http://localhost:5000/api/submissions", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
 
         const result = await response.json();
 
@@ -238,21 +217,17 @@ function Dashboard({ role }) {
     fetchSubmissions();
   }, [role, token]);
 
-  // Teacher/Admin: Open Review Form
   const openReview = (submission) => {
     setSelectedSubmission(submission);
-
     setMarks(
       submission.marks !== null && submission.marks !== undefined
         ? String(submission.marks)
         : ""
     );
-
     setFeedback(submission.feedback || "");
     setReviewMessage("");
   };
 
-  // Teacher/Admin: Save Review
   const handleReview = async () => {
     if (!selectedSubmission) return;
 
@@ -263,11 +238,7 @@ function Dashboard({ role }) {
 
     const marksValue = Number(marks);
 
-    if (
-      !Number.isInteger(marksValue) ||
-      marksValue < 0 ||
-      marksValue > 100
-    ) {
+    if (!Number.isInteger(marksValue) || marksValue < 0 || marksValue > 100) {
       setReviewMessage("Marks must be a whole number between 0 and 100.");
       return;
     }
@@ -321,17 +292,12 @@ function Dashboard({ role }) {
     }
   };
 
-  if (!data) {
-    return <p>Dashboard not found.</p>;
-  }
+  if (!data) return <p>Dashboard not found.</p>;
 
   const filteredTasks = tasks.filter((task) => {
     const matchesDomain =
       domainFilter === "all" || task.domain?.name === domainFilter;
-
-    const matchesLevel =
-      levelFilter === "all" || task.level === levelFilter;
-
+    const matchesLevel = levelFilter === "all" || task.level === levelFilter;
     return matchesDomain && matchesLevel;
   });
 
@@ -345,7 +311,6 @@ function Dashboard({ role }) {
     });
   };
 
-  // Teacher/Admin submission status filter
   const filteredSubmissions = submissions.filter((submission) => {
     if (submissionStatusFilter === "all") return true;
     if (submissionStatusFilter === "pending") return submission.status !== "reviewed";
@@ -353,17 +318,13 @@ function Dashboard({ role }) {
     return true;
   });
 
-  // Keep two independent columns for submissions
   const submissionColumns = [
     filteredSubmissions.filter((_, index) => index % 2 === 0),
     filteredSubmissions.filter((_, index) => index % 2 === 1),
   ];
 
-  // Student Progress Calculations
   const submittedTaskIds = new Set(
-    submissions.map((submission) =>
-      submission.task?._id || submission.task
-    )
+    submissions.map((submission) => submission.task?._id || submission.task)
   );
 
   const completedTasks = tasks.filter((task) =>
@@ -384,33 +345,25 @@ function Dashboard({ role }) {
   const averageMarks =
     reviewedTasks > 0
       ? Math.round(
-          reviewedSubmissions.reduce(
-            (total, submission) => total + Number(submission.marks),
-            0
-          ) / reviewedTasks
-        )
+        reviewedSubmissions.reduce(
+          (total, submission) => total + Number(submission.marks),
+          0
+        ) / reviewedTasks
+      )
       : 0;
 
-  const levelProgress = ["beginner", "intermediate", "advanced"].map(
-    (level) => {
-      const levelTasks = tasks.filter((task) => task.level === level);
-      const submitted = levelTasks.filter((task) =>
-        submittedTaskIds.has(task._id)
-      ).length;
+  const levelProgress = ["beginner", "intermediate", "advanced"].map((level) => {
+    const levelTasks = tasks.filter((task) => task.level === level);
+    const submitted = levelTasks.filter((task) =>
+      submittedTaskIds.has(task._id)
+    ).length;
 
-      return {
-        level,
-        total: levelTasks.length,
-        submitted,
-      };
-    }
-  );
+    return { level, total: levelTasks.length, submitted };
+  });
 
-  // Teacher: Student-wise Performance
   const studentPerformance = Object.values(
     submissions.reduce((result, submission) => {
-      const studentId =
-        submission.student?._id || submission.student;
+      const studentId = submission.student?._id || submission.student;
 
       if (!studentId) return result;
 
@@ -443,596 +396,704 @@ function Dashboard({ role }) {
     average:
       student.marks.length > 0
         ? Math.round(
-            student.marks.reduce((total, mark) => total + mark, 0) /
-              student.marks.length
-          )
+          student.marks.reduce((total, mark) => total + mark, 0) /
+          student.marks.length
+        )
         : null,
   }));
 
   return (
     <main className="dashboard-page">
-      
-<nav className="navbar">
-  <a className="brand" href="/">
-    LearnHub<span>.</span>
-  </a>
+      <div className="dashboard-layout">
+        <aside className="dashboard-sidebar">
+          <a className="sidebar-brand" href={`/${role}`}>
+            LearnHub<span>.</span>
+          </a>
 
-  <div className="dashboard-nav-actions">
-    <button
-      className="profile-user-button"
-      onClick={() => navigate("/profile")}
-    >
-      <div className="navbar-avatar">
-        {user?.profileImage ? (
-          <img
-            src={`http://localhost:5000${user.profileImage}`}
-            alt="Profile"
-          />
-        ) : (
-          <span>{user?.name?.charAt(0)?.toUpperCase() || "U"}</span>
-        )}
-      </div>
-
-      <div className="navbar-user-info">
-        <strong>{user?.name || "User"}</strong>
-        <small>{role}</small>
-      </div>
-    </button>
-
-    <button
-      className="profile-nav-button"
-      onClick={() => navigate("/profile")}
-    >
-      My Profile
-    </button>
-
-    <button onClick={handleLogout}>Logout</button>
-  </div>
-</nav>
-
-
-      <section className="dashboard-welcome">
-        <p>Welcome, {user?.name}</p>
-        <h1>{data.title}</h1>
-        <p>{data.description}</p>
-      </section>
-
-      <section className="dashboard-modules">
-        {data.modules.map((module) => (
-          <article className="module-card" key={module}>
-            <h2>{module}</h2>
-            <p>
-              Manage and access your {module.toLowerCase()} here.
-            </p>
-          </article>
-        ))}
-      </section>
-
-      {/* Teacher Student Performance */}
-      {role === "teacher" && (
-        <section className="student-tasks">
-          <div className="tasks-heading">
+          <div className="sidebar-institute">
             <div>
-              <span className="eyebrow">PERFORMANCE TRACKING</span>
-              <h2>Student Performance</h2>
-              <p>Monitor student submissions and reviewed marks.</p>
+              <strong>Learning Space</strong>
             </div>
-
-            <span className="task-count">
-              {studentPerformance.length} Students
-            </span>
           </div>
 
-          {studentPerformance.length === 0 ? (
-            <div className="task-empty">
-              <h3>No student performance available</h3>
-              <p>Student performance will appear after submissions.</p>
-            </div>
-          ) : (
-            <div className="task-grid">
-              {studentPerformance.map((student) => (
-                <article className="task-card" key={student.id}>
-                  <h3>{student.name}</h3>
-                  {student.email && <p>{student.email}</p>}
+          <div className="sidebar-section-label centre">MENU</div>
 
-                  <div className="task-meta">
-                    <span>Submitted Tasks</span>
-                    <strong>{student.totalSubmitted}</strong>
-                  </div>
-
-                  <div className="task-meta">
-                    <span>Reviewed Tasks</span>
-                    <strong>{student.reviewed}</strong>
-                  </div>
-
-                  <div className="task-meta">
-                    <span>Average Marks</span>
-                    <strong>
-                      {student.average !== null
-                        ? `${student.average}/100`
-                        : "Not reviewed"}
-                    </strong>
-                  </div>
-
-                  <div className="mini-progress-wrap">
-                    <div
-                      className="circular-progress circular-progress-small"
-                      style={{
-                        "--progress-value": `${student.totalSubmitted > 0 ? (student.reviewed / student.totalSubmitted) * 100 : 0}%`,
-                      }}
-                      role="img"
-                      aria-label={`${student.reviewed} of ${student.totalSubmitted} submissions reviewed`}
-                    >
-                      <span>{student.totalSubmitted > 0 ? Math.round((student.reviewed / student.totalSubmitted) * 100) : 0}%</span>
-                    </div>
-                    <span>Reviews completed</span>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Teacher/Admin Submission Review */}
-      {(role === "teacher" || role === "admin") && (
-        <section className="student-tasks">
-          <div className="tasks-heading">
-            <div>
-              <span className="eyebrow">SUBMISSION MANAGEMENT</span>
-              <h2>Student Submissions</h2>
-              <p>Review student work, assign marks and provide feedback.</p>
-            </div>
-
-            <div className="submission-toolbar">
-              <span className="task-count">
-                {filteredSubmissions.length} of {submissions.length} Submissions
-              </span>
-              <select
-                className="submission-status-filter"
-                value={submissionStatusFilter}
-                onChange={(e) => setSubmissionStatusFilter(e.target.value)}
-                aria-label="Filter submissions by review status"
+          <nav className="sidebar-navigation">
+            {navigationItems[role].map((item) => (
+              <a
+                href={`#${item.target}`}
+                className={`sidebar-nav-link ${activeMenu === item.target ? "active" : ""
+                  }`}
+                key={item.target}
+                onClick={() => setActiveMenu(item.target)}
               >
-                <option value="all">All Submissions</option>
-                <option value="pending">Pending Review</option>
-                <option value="reviewed">Reviewed</option>
-              </select>
-            </div>
-          </div>
-
-          {reviewLoading && (
-            <p className="task-message">Loading submissions...</p>
-          )}
-
-          {reviewError && (
-            <p className="task-error">{reviewError}</p>
-          )}
-
-          {!reviewLoading && !reviewError && submissions.length === 0 && (
-            <div className="task-empty">
-              <h3>No submissions available</h3>
-              <p>Student submissions will appear here.</p>
-            </div>
-          )}
-
-          {!reviewLoading && submissions.length > 0 && (
-            <div className="submission-columns">
-              {submissionColumns.map((column, columnIndex) => (
-                <div className="submission-column" key={columnIndex}>
-                  {column.map((submission) => (
-                    <article
-                      className="task-card submission-card"
-                      key={submission._id}
-                    >
-                      <div className="task-card-top">
-                        <span className={`task-level ${submission.status}`}>
-                          {submission.status || "pending"}
-                        </span>
-
-                        <span className="task-domain">
-                          {submission.task?.level || "Task"}
-                        </span>
-                      </div>
-
-                      <h3>
-                        {submission.task?.title || "Untitled Task"}
-                      </h3>
-
-                      <p>
-                        <strong>Student:</strong>{" "}
-                        {submission.student?.name || "Unknown"}
-                      </p>
-
-                      <p>
-                        <strong>Email:</strong>{" "}
-                        {submission.student?.email || "Not available"}
-                      </p>
-
-                      <p>
-                        <strong>Submitted:</strong>{" "}
-                        {formatDate(submission.createdAt)}
-                      </p>
-
-                      {submission.answer && (
-                        <div className="task-detail-panel">
-                          <h4>Student Answer</h4>
-                          <p>{submission.answer}</p>
-                        </div>
-                      )}
-
-                      {submission.file && (
-                        <p>
-                          <strong>Uploaded File:</strong>{" "}
-                          {submission.file.split(/[\\/]/).pop()}
-                        </p>
-                      )}
-
-                      {submission.status === "reviewed" && (
-                        <p>
-                          <strong>Marks:</strong> {submission.marks}/100
-                        </p>
-                      )}
-
-                      <button
-                        className="task-details-button"
-                        onClick={() => {
-                          if (selectedSubmission?._id === submission._id) {
-                            setSelectedSubmission(null);
-                            setReviewMessage("");
-                          } else {
-                            openReview(submission);
-                          }
-                        }}
-                      >
-                        {selectedSubmission?._id === submission._id
-                          ? "Close Review"
-                          : submission.status === "reviewed"
-                            ? "Update Review"
-                            : "Review Submission"}
-                      </button>
-
-                      {selectedSubmission?._id === submission._id && (
-                        <div className="submission-form">
-                          <h4>Review Student Work</h4>
-
-                          <label>Marks (0–100)</label>
-                          <input
-                            type="number"
-                            min="0"
-                            max="100"
-                            step="1"
-                            placeholder="Enter marks"
-                            value={marks}
-                            onChange={(e) => setMarks(e.target.value)}
-                          />
-
-                          <label>Feedback</label>
-                          <textarea
-                            rows="4"
-                            placeholder="Write feedback for the student..."
-                            value={feedback}
-                            onChange={(e) => setFeedback(e.target.value)}
-                          />
-
-                          <button
-                            className="task-details-button"
-                            onClick={handleReview}
-                            disabled={reviewing}
-                          >
-                            {reviewing ? "Saving Review..." : "Save Review"}
-                          </button>
-
-                          {reviewMessage && (
-                            <p className="submission-message">
-                              {reviewMessage}
-                            </p>
-                          )}
-                        </div>
-                      )}
-                    </article>
-                  ))}
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Student My Progress */}
-      {role === "student" && (
-        <section className="student-tasks">
-          <div className="tasks-heading">
-            <div>
-              <span className="eyebrow">MY LEARNING</span>
-              <h2>My Progress</h2>
-              <p>Track your learning and task performance.</p>
-            </div>
-          </div>
-
-          <div className="progress-overview-card task-card">
-            <div>
-              <span className="eyebrow">TASK COMPLETION</span>
-              <h3>Overall Progress</h3>
-              <p>Submitted tasks compared with all assigned tasks.</p>
-            </div>
-            <div
-              className="circular-progress"
-              style={{
-                "--progress-value": `${tasks.length > 0 ? (completedTasks / tasks.length) * 100 : 0}%`,
-              }}
-              role="img"
-              aria-label={`${completedTasks} of ${tasks.length} tasks submitted`}
-            >
-              <span>{tasks.length > 0 ? Math.round((completedTasks / tasks.length) * 100) : 0}%</span>
-            </div>
-          </div>
-
-          <div className="task-grid">
-            <article className="task-card">
-              <h3>Total Tasks</h3>
-              <h2>{tasks.length}</h2>
-            </article>
-
-            <article className="task-card">
-              <h3>Submitted Tasks</h3>
-              <h2>{completedTasks}</h2>
-            </article>
-
-            <article className="task-card">
-              <h3>Pending Tasks</h3>
-              <h2>{pendingTasks}</h2>
-            </article>
-
-            <article className="task-card">
-              <h3>Reviewed Tasks</h3>
-              <h2>{reviewedTasks}</h2>
-            </article>
-
-            <article className="task-card">
-              <h3>Average Marks</h3>
-              <h2>
-                {reviewedTasks > 0 ? `${averageMarks}/100` : "Not available"}
-              </h2>
-            </article>
-          </div>
-
-          <div className="task-card">
-            <h3>Level-wise Progress</h3>
-
-            {levelProgress.map((item) => (
-              <div className="task-meta" key={item.level}>
-                <strong>
-                  {item.level.charAt(0).toUpperCase() + item.level.slice(1)}
-                </strong>
-                <span>
-                  {item.submitted}/{item.total} submitted
-                </span>
-              </div>
+                <span className="sidebar-nav-icon">{item.icon}</span>
+                {item.label}
+              </a>
             ))}
-          </div>
-        </section>
-      )}
+          </nav>
 
-      {/* Student Task Listing and Submission */}
-      {role === "student" && (
-        <section className="student-tasks">
-          <div className="tasks-heading">
+          <div className="sidebar-bottom">
+            <div className="sidebar-user">
+              <div className="sidebar-avatar">
+                {user?.profileImage ? (
+                  <img
+                    src={`http://localhost:5000${user.profileImage}`}
+                    alt="Profile"
+                  />
+                ) : (
+                  user?.name?.charAt(0)?.toUpperCase() || "U"
+                )}
+              </div>
+
+              <div className="sidebar-user-info">
+                <strong>{user?.name || "User"}</strong>
+                <small>{role}</small>
+              </div>
+            </div>
+
+            <button
+              className="sidebar-profile-button"
+              onClick={() => navigate("/profile")}
+            >
+              <span>⚙</span> My Profile
+            </button>
+
+            <button className="sidebar-logout-button" onClick={handleLogout}>
+              <span>↪</span> Logout
+            </button>
+          </div>
+        </aside>
+
+        <div className="dashboard-main">
+          <header className="dashboard-topbar">
             <div>
-              <span className="eyebrow">LEARNING CENTER</span>
-              <h2>Available Tasks</h2>
-              <p>Choose a task and improve your IT skills.</p>
+              <span className="topbar-label">LEARNING MANAGEMENT SYSTEM</span>
+              <h2>{data.title}</h2>
             </div>
 
-            <span className="task-count">
-              {filteredTasks.length} Tasks
-            </span>
-          </div>
-
-          <div className="task-filters">
-            <select
-              value={domainFilter}
-              onChange={(e) => setDomainFilter(e.target.value)}
+            <button
+              className="topbar-profile"
+              onClick={() => navigate("/profile")}
             >
-              <option value="all">All Domains</option>
+              <div className="topbar-avatar">
+                {user?.profileImage ? (
+                  <img
+                    src={`http://localhost:5000${user.profileImage}`}
+                    alt="Profile"
+                  />
+                ) : (
+                  user?.name?.charAt(0)?.toUpperCase() || "U"
+                )}
+              </div>
+              <div>
+                <strong>{user?.name || "User"}</strong>
+                <small>{role}</small>
+              </div>
+              <span className="topbar-chevron">⌄</span>
+            </button>
+          </header>
 
-              {domains.map((domain) => (
-                <option key={domain._id} value={domain.name}>
-                  {domain.name}
-                </option>
-              ))}
-            </select>
+          <div className="dashboard-content">
+            <section className="dashboard-welcome" id="overview">
+              <div>
+                <span className="welcome-eyebrow">YOUR LEARNING SPACE</span>
+                <h1>Welcome back, {user?.name?.split(" ")[0] || "User"}!</h1>
+                <p>{data.description}</p>
+              </div>
+              <div className="welcome-decoration">✦</div>
+            </section>
 
-            <select
-              value={levelFilter}
-              onChange={(e) => setLevelFilter(e.target.value)}
-            >
-              <option value="all">All Difficulty Levels</option>
-              <option value="beginner">Beginner</option>
-              <option value="intermediate">Intermediate</option>
-              <option value="advanced">Advanced</option>
-            </select>
-          </div>
 
-          {loading && (
-            <p className="task-message">Loading tasks...</p>
-          )}
-
-          {error && (
-            <p className="task-error">{error}</p>
-          )}
-
-          {!loading && !error && filteredTasks.length === 0 && (
-            <div className="task-empty">
-              <h3>No tasks available</h3>
-              <p>
-                There are no tasks matching your selected filters.
-              </p>
-            </div>
-          )}
-
-          {!loading && !error && filteredTasks.length > 0 && (
-            <div className="task-grid">
-              {filteredTasks.map((task) => {
-                const taskSubmission = submissions.find(
-                  (submission) =>
-                    submission.task?._id === task._id ||
-                    submission.task === task._id
-                );
+            <section className="dashboard-modules">
+              {data.modules.map((module, index) => {
+                const moduleIcons = ["📊", "👥", "📝", "📈"];
+                const moduleColors = ["blue", "purple", "orange", "green"];
 
                 return (
-                  <article className="task-card" key={task._id}>
-                    <div className="task-card-top">
-                      <span className={`task-level ${task.level}`}>
-                        {task.level}
-                      </span>
-
-                      <span className="task-domain">
-                        {task.domain?.name || "General"}
-                      </span>
+                  <article className={`module-card module-${moduleColors[index]}`} key={module}>
+                    <div className="module-card-icon">
+                      {moduleIcons[index]}
                     </div>
-
-                    <h3>{task.title}</h3>
-
-                    <p className="task-description">
-                      {task.description}
-                    </p>
-
-                    <div className="task-meta">
-                      <span>
-                        Teacher: {task.teacher?.name || "Not specified"}
-                      </span>
-
-                      <span>
-                        Deadline: {formatDate(task.deadline)}
-                      </span>
+                    <div className="module-card-content">
+                      <h2>{module}</h2>
+                      <p>
+                        Manage and access your {module.toLowerCase()} here.
+                      </p>
                     </div>
-
-                    {/* Student Submission Review Display */}
-                    {taskSubmission && (
-                      <div className="task-detail-panel">
-                        <h4>Your Submission</h4>
-
-                        <p>
-                          <strong>Status:</strong>{" "}
-                          <span
-                            className={`task-level ${taskSubmission.status}`}
-                          >
-                            {taskSubmission.status === "reviewed"
-                              ? "Reviewed"
-                              : "Pending Review"}
-                          </span>
-                        </p>
-
-                        {taskSubmission.status === "reviewed" ? (
-                          <>
-                            <p>
-                              <strong>Marks:</strong>{" "}
-                              {taskSubmission.marks}/100
-                            </p>
-
-                            <p>
-                              <strong>Teacher Feedback:</strong>
-                            </p>
-
-                            <p>
-                              {taskSubmission.feedback ||
-                                "No feedback provided."}
-                            </p>
-                          </>
-                        ) : (
-                          <p>
-                            Your submission is waiting for teacher review.
-                          </p>
-                        )}
-                      </div>
-                    )}
-
-                    <button
-                      className="task-details-button"
-                      onClick={() => {
-                        setSelectedTask(
-                          selectedTask?._id === task._id ? null : task
-                        );
-                        setAnswer("");
-                        setSelectedFile(null);
-                        setSubmissionMessage("");
-                      }}
-                    >
-                      {selectedTask?._id === task._id
-                        ? "Hide Details"
-                        : "View Details"}
-                    </button>
-
-                    {selectedTask?._id === task._id && (
-                      <div className="task-detail-panel">
-                        <h4>Task Details</h4>
-
-                        <p>{task.description}</p>
-
-                        <p>
-                          <strong>Domain:</strong>{" "}
-                          {task.domain?.name || "General"}
-                        </p>
-
-                        <p>
-                          <strong>Difficulty:</strong> {task.level}
-                        </p>
-
-                        <p>
-                          <strong>Deadline:</strong>{" "}
-                          {formatDate(task.deadline)}
-                        </p>
-
-                        <p>
-                          <strong>Teacher:</strong>{" "}
-                          {task.teacher?.name || "Not specified"}
-                        </p>
-
-                        <div className="submission-form">
-                          <h4>Submit Your Task</h4>
-
-                          <textarea
-                            placeholder="Write your answer here..."
-                            value={answer}
-                            onChange={(e) => setAnswer(e.target.value)}
-                            rows="5"
-                          />
-
-                          <label>Upload Code / Project File</label>
-
-                          <input
-                            key={selectedFile ? selectedFile.name : "empty"}
-                            type="file"
-                            accept=".pdf,.docx,.txt,.zip,.js,.jsx,.html,.css,.py,.java,.cpp,.c,.sql"
-                            onChange={(e) =>
-                              setSelectedFile(e.target.files[0] || null)
-                            }
-                          />
-
-                          <button
-                            className="task-details-button"
-                            onClick={() => handleSubmission(task._id)}
-                            disabled={submitting}
-                          >
-                            {submitting ? "Submitting..." : "Submit Task"}
-                          </button>
-
-                          {submissionMessage && (
-                            <p className="submission-message">
-                              {submissionMessage}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    )}
+                    <span className="module-card-arrow">↗</span>
                   </article>
                 );
               })}
-            </div>
-          )}
-        </section>
+            </section>
+
+
+            {role === "teacher" && (
+              <section className="student-tasks" id="performance">
+                <div className="tasks-heading">
+                  <div>
+                    <span className="eyebrow">PERFORMANCE TRACKING</span>
+                    <h2>Student Performance</h2>
+                    <p>Monitor student submissions and reviewed marks.</p>
+                  </div>
+                  <span className="task-count">
+                    {studentPerformance.length} Students
+                  </span>
+                </div>
+
+                {studentPerformance.length === 0 ? (
+                  <div className="task-empty">
+                    <h3>No student performance available</h3>
+                    <p>Student performance will appear after submissions.</p>
+                  </div>
+                ) : (
+                  <div className="task-grid performance-grid">
+                    {studentPerformance.map((student) => (
+                      <article className="task-card performance-card" key={student.id}>
+                        <div className="performance-card-header">
+                          <div className="performance-student">
+                            <div className="performance-avatar">
+                              {student.name.charAt(0).toUpperCase()}
+                            </div>
+
+                            <div className="performance-student-info">
+                              <h3>{student.name}</h3>
+                              <p>{student.email || "Student account"}</p>
+                            </div>
+                          </div>
+
+                          <span className="performance-icon">↗</span>
+                        </div>
+
+                        <div className="performance-stats">
+                          <div className="performance-stat">
+                            <span>Submitted</span>
+                            <strong>{student.totalSubmitted}</strong>
+                          </div>
+
+                          <div className="performance-stat">
+                            <span>Reviewed</span>
+                            <strong>{student.reviewed}</strong>
+                          </div>
+
+                          <div className="performance-stat average-stat">
+                            <span>Average Marks</span>
+                            <strong>
+                              {student.average !== null
+                                ? `${student.average}/100`
+                                : "—"}
+                            </strong>
+                          </div>
+                        </div>
+
+                        <div className="performance-progress">
+                          <div className="performance-progress-info">
+                            <strong>Review Completion</strong>
+                            <span>
+                              {student.totalSubmitted > 0
+                                ? Math.round(
+                                  (student.reviewed / student.totalSubmitted) * 100
+                                )
+                                : 0}%
+                            </span>
+                          </div>
+
+                          <div className="performance-progress-track">
+                            <div
+                              className="performance-progress-fill"
+                              style={{
+                                width: `${student.totalSubmitted > 0
+                                  ? (student.reviewed / student.totalSubmitted) * 100
+                                  : 0
+                                  }%`,
+                              }}
+                            ></div>
+                          </div>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+
+
+                )}
+              </section>
+            )}
+
+            {(role === "teacher" || role === "admin") && (
+              <section className="student-tasks" id="submissions">
+                <div className="tasks-heading">
+                  <div>
+                    <span className="eyebrow">SUBMISSION MANAGEMENT</span>
+                    <h2>Student Submissions</h2>
+                    <p>Review student work, assign marks and provide feedback.</p>
+                  </div>
+
+                  <div className="submission-toolbar">
+                    <span className="task-count">
+                      {filteredSubmissions.length} of {submissions.length} Submissions
+                    </span>
+                    <select
+                      className="submission-status-filter"
+                      value={submissionStatusFilter}
+                      onChange={(e) => setSubmissionStatusFilter(e.target.value)}
+                    >
+                      <option value="all">All Submissions</option>
+                      <option value="pending">Pending Review</option>
+                      <option value="reviewed">Reviewed</option>
+                    </select>
+                  </div>
+                </div>
+
+                {reviewLoading && <p className="task-message">Loading submissions...</p>}
+                {reviewError && <p className="task-error">{reviewError}</p>}
+
+                {!reviewLoading && !reviewError && submissions.length === 0 && (
+                  <div className="task-empty">
+                    <h3>No submissions available</h3>
+                    <p>Student submissions will appear here.</p>
+                  </div>
+                )}
+
+                {!reviewLoading && submissions.length > 0 && (
+                  <div className="submission-columns">
+                    {submissionColumns.map((column, columnIndex) => (
+                      <div className="submission-column" key={columnIndex}>
+                        {column.map((submission) => (
+                          <article
+                            className={`task-card submission-card ${submission.status === "reviewed" ? "submission-reviewed" : "submission-pending"
+                              }`}
+                            key={submission._id}
+                          >
+                            <div className="submission-card-header">
+                              <div className="submission-status-info">
+                                <span className={`submission-status-badge ${submission.status}`}>
+                                  <span className="status-dot"></span>
+                                  {submission.status === "reviewed" ? "Reviewed" : "Pending Review"}
+                                </span>
+                                <span className="submission-level">
+                                  {submission.task?.level || "Task"}
+                                </span>
+                              </div>
+
+                              <span className="submission-date">
+                                {formatDate(submission.createdAt)}
+                              </span>
+                            </div>
+
+                            <div className="submission-card-title">
+                              <h3>{submission.task?.title || "Untitled Task"}</h3>
+                              <p>Student Task Submission</p>
+                            </div>
+
+                            <div className="submission-student-info">
+                              <div className="submission-student-avatar">
+                                {(submission.student?.name || "U").charAt(0).toUpperCase()}
+                              </div>
+                              <div>
+                                <strong>{submission.student?.name || "Unknown Student"}</strong>
+                                <span>{submission.student?.email || "Email not available"}</span>
+                              </div>
+                            </div>
+
+                            {submission.answer && (
+                              <div className="task-detail-panel">
+                                <h4>Student Answer</h4>
+                                <p>{submission.answer}</p>
+                              </div>
+                            )}
+
+                            {submission.file && (
+                              <div className="submission-file-info">
+                                <span>📎</span>
+                                <div>
+                                  <strong>Uploaded File</strong>
+                                  <p>{submission.file.split(/[\\/]/).pop()}</p>
+                                </div>
+                              </div>
+                            )}
+
+                            {submission.status === "reviewed" && (
+                              <div className="submission-marks">
+                                <span>Teacher Marks</span>
+                                <strong>{submission.marks}/100</strong>
+                              </div>
+                            )}
+
+                            <button
+                              className="task-details-button"
+                              onClick={() => {
+                                if (selectedSubmission?._id === submission._id) {
+                                  setSelectedSubmission(null);
+                                  setReviewMessage("");
+                                } else {
+                                  openReview(submission);
+                                }
+                              }}
+                            >
+                              {selectedSubmission?._id === submission._id
+                                ? "Close Review"
+                                : submission.status === "reviewed"
+                                  ? "Update Review"
+                                  : "Review Submission"}
+                            </button>
+
+                            {selectedSubmission?._id === submission._id && (
+                              <div className="submission-form">
+                                <h4>Review Student Work</h4>
+
+                                <label>Marks (0–100)</label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max="100"
+                                  step="1"
+                                  placeholder="Enter marks"
+                                  value={marks}
+                                  onChange={(e) => setMarks(e.target.value)}
+                                />
+
+                                <label>Feedback</label>
+                                <textarea
+                                  rows="4"
+                                  placeholder="Write feedback for the student..."
+                                  value={feedback}
+                                  onChange={(e) => setFeedback(e.target.value)}
+                                />
+
+                                <button
+                                  className="task-details-button"
+                                  onClick={handleReview}
+                                  disabled={reviewing}
+                                >
+                                  {reviewing ? "Saving Review..." : "Save Review"}
+                                </button>
+
+                                {reviewMessage && (
+                                  <p className="submission-message">{reviewMessage}</p>
+                                )}
+                              </div>
+                            )}
+                          </article>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {role === "student" && (
+              <section className="student-tasks" id="progress">
+                <div className="tasks-heading">
+                  <div>
+                    <span className="eyebrow">MY LEARNING</span>
+                    <h2>My Progress</h2>
+                    <p>Track your learning and task performance.</p>
+                  </div>
+                </div>
+
+                <div className="progress-overview-card task-card">
+                  <div>
+                    <span className="eyebrow">TASK COMPLETION</span>
+                    <h3>Overall Progress</h3>
+                    <p>Submitted tasks compared with all assigned tasks.</p>
+                  </div>
+                  <div
+                    className="circular-progress"
+                    style={{
+                      "--progress-value": `${tasks.length > 0 ? (completedTasks / tasks.length) * 100 : 0
+                        }%`,
+                    }}
+                    role="img"
+                    aria-label={`${completedTasks} of ${tasks.length} tasks submitted`}
+                  >
+                    <span>
+                      {tasks.length > 0
+                        ? Math.round((completedTasks / tasks.length) * 100)
+                        : 0}
+                      %
+                    </span>
+                  </div>
+                </div>
+
+
+                <div className="task-grid progress-stats-grid">
+                  <article className="task-card progress-stat-card stat-blue">
+                    <div className="stat-card-top">
+                      <span className="stat-icon">📚</span>
+                      <span className="stat-label">TOTAL TASKS</span>
+                    </div>
+                    <h2>{tasks.length}</h2>
+                    <p>All assigned learning tasks</p>
+                  </article>
+
+                  <article className="task-card progress-stat-card stat-green">
+                    <div className="stat-card-top">
+                      <span className="stat-icon">✓</span>
+                      <span className="stat-label">SUBMITTED</span>
+                    </div>
+                    <h2>{completedTasks}</h2>
+                    <p>Tasks submitted successfully</p>
+                  </article>
+
+                  <article className="task-card progress-stat-card stat-orange">
+                    <div className="stat-card-top">
+                      <span className="stat-icon">◷</span>
+                      <span className="stat-label">PENDING</span>
+                    </div>
+                    <h2>{pendingTasks}</h2>
+                    <p>Tasks waiting for submission</p>
+                  </article>
+
+                  <article className="task-card progress-stat-card stat-purple">
+                    <div className="stat-card-top">
+                      <span className="stat-icon">★</span>
+                      <span className="stat-label">REVIEWED</span>
+                    </div>
+                    <h2>{reviewedTasks}</h2>
+                    <p>Tasks reviewed by teacher</p>
+                  </article>
+
+                  <article className="task-card progress-stat-card stat-cyan">
+                    <div className="stat-card-top">
+                      <span className="stat-icon">🏆</span>
+                      <span className="stat-label">AVERAGE MARKS</span>
+                    </div>
+                    <h2>{reviewedTasks > 0 ? `${averageMarks}/100` : "—"}</h2>
+                    <p>Your average reviewed score</p>
+                  </article>
+                </div>
+
+
+                <div className="task-card">
+                  <h3>Level-wise Progress</h3>
+                  {levelProgress.map((item) => (
+                    <div className="task-meta" key={item.level}>
+                      <strong>
+                        {item.level.charAt(0).toUpperCase() + item.level.slice(1)}
+                      </strong>
+                      <span>{item.submitted}/{item.total} submitted</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {role === "student" && (
+              <section className="student-tasks" id="tasks">
+                <div className="tasks-heading">
+                  <div>
+                    <span className="eyebrow">LEARNING CENTER</span>
+                    <h2>Available Tasks</h2>
+                    <p>Choose a task and improve your IT skills.</p>
+                  </div>
+                  <span className="task-count">{filteredTasks.length} Tasks</span>
+                </div>
+
+                <div className="task-filters">
+                  <select
+                    value={domainFilter}
+                    onChange={(e) => setDomainFilter(e.target.value)}
+                  >
+                    <option value="all">All Domains</option>
+                    {domains.map((domain) => (
+                      <option key={domain._id} value={domain.name}>
+                        {domain.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={levelFilter}
+                    onChange={(e) => setLevelFilter(e.target.value)}
+                  >
+                    <option value="all">All Difficulty Levels</option>
+                    <option value="beginner">Beginner</option>
+                    <option value="intermediate">Intermediate</option>
+                    <option value="advanced">Advanced</option>
+                  </select>
+                </div>
+
+                {loading && <p className="task-message">Loading tasks...</p>}
+                {error && <p className="task-error">{error}</p>}
+
+                {!loading && !error && filteredTasks.length === 0 && (
+                  <div className="task-empty">
+                    <h3>No tasks available</h3>
+                    <p>There are no tasks matching your selected filters.</p>
+                  </div>
+                )}
+
+                {!loading && !error && filteredTasks.length > 0 && (
+                  <div className="task-grid">
+                    {filteredTasks.map((task) => {
+                      const taskSubmission = submissions.find(
+                        (submission) =>
+                          submission.task?._id === task._id ||
+                          submission.task === task._id
+                      );
+
+                      return (
+                        <article
+                          className={`task-card available-task-card ${taskSubmission ? "has-submission" : ""
+                            }`}
+                          key={task._id}
+                        >
+                          <div className="available-task-header">
+                            <span className={`task-level ${task.level}`}>
+                              {task.level}
+                            </span>
+
+                            <span className="available-task-domain">
+                              {task.domain?.name || "General"}
+                            </span>
+                          </div>
+                          <h3>{task.title}</h3>
+                          <p className="task-description">{task.description}</p>
+
+                          <div className="task-meta">
+                            <span>Teacher: {task.teacher?.name || "Not specified"}</span>
+                            <span>Deadline: {formatDate(task.deadline)}</span>
+                          </div>
+
+                          {taskSubmission && (
+                            <div className="task-detail-panel">
+                              <h4>Your Submission</h4>
+                              <p>
+                                <strong>Status:</strong>{" "}
+                                <span className={`task-level ${taskSubmission.status}`}>
+                                  {taskSubmission.status === "reviewed"
+                                    ? "Reviewed"
+                                    : "Pending Review"}
+                                </span>
+                              </p>
+
+                              {taskSubmission.status === "reviewed" ? (
+                                <>
+                                  <p><strong>Marks:</strong> {taskSubmission.marks}/100</p>
+                                  <p><strong>Teacher Feedback:</strong></p>
+                                  <p>{taskSubmission.feedback || "No feedback provided."}</p>
+                                </>
+                              ) : (
+                                <p>Your submission is waiting for teacher review.</p>
+                              )}
+                            </div>
+                          )}
+
+                          <button
+                            className="task-details-button"
+                            onClick={() => {
+                              setSelectedTask(
+                                selectedTask?._id === task._id ? null : task
+                              );
+                              setAnswer("");
+                              setSelectedFile(null);
+                              setSubmissionMessage("");
+                            }}
+                          >
+                            {selectedTask?._id === task._id
+                              ? "Hide Details"
+                              : "View Details"}
+                          </button>
+
+                          
+{selectedTask?._id === task._id && (
+  <div className="task-detail-panel">
+    <div className="task-detail-heading">
+      <div>
+        <span className="task-detail-eyebrow">TASK INFORMATION</span>
+        <h4>Task Overview</h4>
+      </div>
+      <span className="task-detail-icon">📘</span>
+    </div>
+
+    <div className="task-detail-description">
+      <h5>About this Task</h5>
+      <p>{task.description}</p>
+    </div>
+
+    <div className="task-detail-info-grid">
+      <div className="task-info-item">
+        <span>📚 Domain</span>
+        <strong>{task.domain?.name || "General"}</strong>
+      </div>
+      <div className="task-info-item">
+        <span>⚡ Difficulty</span>
+        <strong>{task.level}</strong>
+      </div>
+      <div className="task-info-item">
+        <span>📅 Deadline</span>
+        <strong>{formatDate(task.deadline)}</strong>
+      </div>
+      <div className="task-info-item">
+        <span>👨‍🏫 Assigned By</span>
+        <strong>{task.teacher?.name || "Not specified"}</strong>
+      </div>
+    </div>
+
+    <div className="submission-form">
+      <div className="submission-form-heading">
+        <div>
+          <span className="task-detail-eyebrow">YOUR WORK</span>
+          <h4>Submit Your Task</h4>
+          <p>Write your answer or upload your project file.</p>
+        </div>
+        <span className="submission-form-icon">📤</span>
+      </div>
+
+      <label>Your Answer</label>
+      <textarea
+        placeholder="Write your answer here..."
+        value={answer}
+        onChange={(e) => setAnswer(e.target.value)}
+        rows="5"
+      />
+
+      <label>Upload Code / Project File</label>
+      <input
+        key={selectedFile ? selectedFile.name : "empty"}
+        type="file"
+        accept=".pdf,.docx,.txt,.zip,.js,.jsx,.html,.css,.py,.java,.cpp,.c,.sql"
+        onChange={(e) =>
+          setSelectedFile(e.target.files[0] || null)
+        }
+      />
+
+      {selectedFile && (
+        <p className="selected-file-name">
+          📎 Selected: {selectedFile.name}
+        </p>
       )}
+
+      <button
+        className="task-details-button"
+        onClick={() => handleSubmission(task._id)}
+        disabled={submitting}
+      >
+        {submitting ? "Submitting..." : "Submit Task →"}
+      </button>
+
+      {submissionMessage && (
+        <p className="submission-message">{submissionMessage}</p>
+      )}
+    </div>
+  </div>
+)}
+
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            )}
+
+            <footer className="dashboard-footer">
+              LearnHub LMS <span>·</span> Learning Management System
+            </footer>
+          </div>
+        </div>
+      </div>
     </main>
   );
 }
