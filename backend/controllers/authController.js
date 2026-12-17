@@ -52,6 +52,7 @@ export const registerUser = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        profileImage: user.profileImage,
       },
     });
   } catch (error) {
@@ -108,6 +109,7 @@ export const loginUser = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        profileImage: user.profileImage,
       },
     });
   } catch (error) {
@@ -115,6 +117,63 @@ export const loginUser = async (req, res) => {
 
     return res.status(500).json({
       message: "Server error during login.",
+    });
+  }
+};
+
+// Create Teacher Account (Admin Only)
+export const createTeacher = async (req, res) => {
+  try {
+    const { name, email, password } = req.body;
+
+    if (!name || !email || !password) {
+      return res.status(400).json({
+        message: "Please fill all required fields.",
+      });
+    }
+
+    if (password.length < 8) {
+      return res.status(400).json({
+        message: "Password must be at least 8 characters.",
+      });
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+
+    const existingUser = await User.findOne({
+      email: normalizedEmail,
+    });
+
+    if (existingUser) {
+      return res.status(409).json({
+        message: "Email is already registered.",
+      });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 12);
+
+    const teacher = await User.create({
+      name: name.trim(),
+      email: normalizedEmail,
+      password: hashedPassword,
+      role: "teacher",
+    });
+
+    return res.status(201).json({
+      message: "Teacher account created successfully.",
+      user: {
+        id: teacher._id,
+        name: teacher.name,
+        email: teacher.email,
+        role: teacher.role,
+        profileImage: teacher.profileImage,
+      },
+    });
+  } catch (error) {
+    console.error("Create teacher error:", error.message);
+
+    return res.status(500).json({
+      message: "Server error while creating teacher account.",
     });
   }
 };

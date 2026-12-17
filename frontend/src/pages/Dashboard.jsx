@@ -115,7 +115,6 @@ function Dashboard({ role }) {
       setAnswer("");
       setSelectedFile(null);
 
-      // Refresh student submissions after successful submission
       await fetchStudentSubmissions();
     } catch (err) {
       setSubmissionMessage(err.message);
@@ -360,7 +359,6 @@ function Dashboard({ role }) {
     filteredSubmissions.filter((_, index) => index % 2 === 1),
   ];
 
-
   // Student Progress Calculations
   const submittedTaskIds = new Set(
     submissions.map((submission) =>
@@ -408,7 +406,7 @@ function Dashboard({ role }) {
     }
   );
 
-  // Teacher: Student-wise Performance (students who have submitted)
+  // Teacher: Student-wise Performance
   const studentPerformance = Object.values(
     submissions.reduce((result, submission) => {
       const studentId =
@@ -453,13 +451,45 @@ function Dashboard({ role }) {
 
   return (
     <main className="dashboard-page">
-      <nav className="navbar">
-        <a className="brand" href="/">
-          LearnHub<span>.</span>
-        </a>
+      
+<nav className="navbar">
+  <a className="brand" href="/">
+    LearnHub<span>.</span>
+  </a>
 
-        <button onClick={handleLogout}>Logout</button>
-      </nav>
+  <div className="dashboard-nav-actions">
+    <button
+      className="profile-user-button"
+      onClick={() => navigate("/profile")}
+    >
+      <div className="navbar-avatar">
+        {user?.profileImage ? (
+          <img
+            src={`http://localhost:5000${user.profileImage}`}
+            alt="Profile"
+          />
+        ) : (
+          <span>{user?.name?.charAt(0)?.toUpperCase() || "U"}</span>
+        )}
+      </div>
+
+      <div className="navbar-user-info">
+        <strong>{user?.name || "User"}</strong>
+        <small>{role}</small>
+      </div>
+    </button>
+
+    <button
+      className="profile-nav-button"
+      onClick={() => navigate("/profile")}
+    >
+      My Profile
+    </button>
+
+    <button onClick={handleLogout}>Logout</button>
+  </div>
+</nav>
+
 
       <section className="dashboard-welcome">
         <p>Welcome, {user?.name}</p>

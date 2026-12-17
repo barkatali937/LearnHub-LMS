@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 
 const userSchema = new mongoose.Schema(
@@ -22,6 +23,10 @@ const userSchema = new mongoose.Schema(
       type: String,
       enum: ["admin", "teacher", "student"],
       default: "student",
+    },
+    profileImage: {
+      type: String,
+      default: "",
     },
   },
   {

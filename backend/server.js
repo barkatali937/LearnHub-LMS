@@ -7,6 +7,8 @@ import { protect } from "./middleware/authMiddleware.js";
 import domainRoutes from "./routes/domainRoutes.js";
 import taskRoutes from "./routes/taskRoutes.js";
 import submissionRoutes from "./routes/submissionRoutes.js";
+import profileRoutes from "./routes/profileRoutes.js";
+import path from "path";
 
 dotenv.config();
 
@@ -18,6 +20,8 @@ app.use("/api/auth", authRoutes);
 app.use("/api/domains", domainRoutes);
 app.use("/api/tasks", taskRoutes);
 app.use("/api/submissions", submissionRoutes);
+app.use("/uploads", express.static(path.resolve("uploads")));
+app.use("/api/profile", profileRoutes);
 
 app.get("/", (req, res) => {
   res.json({ message: "LearnHub LMS Backend is running!" });

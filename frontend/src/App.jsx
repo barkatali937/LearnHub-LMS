@@ -5,6 +5,7 @@ import Login from "./pages/Login.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import Register from "./pages/Register.jsx";
+import Profile from "./pages/Profile.jsx";
 
 function Home() {
   const [apiStatus, setApiStatus] = useState("Checking backend...");
@@ -87,6 +88,16 @@ function App() {
 
       <Route element={<ProtectedRoute allowedRoles={["student"]} />}>
         <Route path="/student" element={<Dashboard role="student" />} />
+      </Route>
+
+      <Route
+        element={
+          <ProtectedRoute
+            allowedRoles={["admin", "teacher", "student"]}
+          />
+        }
+      >
+        <Route path="/profile" element={<Profile />} />
       </Route>
 
       <Route path="*" element={<h1>404 - Page Not Found</h1>} />
