@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -30,6 +29,28 @@ function Dashboard({ role }) {
   const [reviewMessage, setReviewMessage] = useState("");
   const [reviewing, setReviewing] = useState(false);
   const [activeMenu, setActiveMenu] = useState("overview");
+  const [users, setUsers] = useState([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [usersError, setUsersError] = useState("");
+  const [userSearch, setUserSearch] = useState("");
+  const [teacherSearch, setTeacherSearch] = useState("");
+  const [studentSearch, setStudentSearch] = useState("");
+
+  const [teacherName, setTeacherName] = useState("");
+  const [teacherEmail, setTeacherEmail] = useState("");
+  const [teacherPassword, setTeacherPassword] = useState("");
+  const [creatingTeacher, setCreatingTeacher] = useState(false);
+  const [teacherCreateMessage, setTeacherCreateMessage] = useState("");
+  const [teacherCreateError, setTeacherCreateError] = useState("");
+  const [selectedTeacher, setSelectedTeacher] = useState(null);
+  const [selectedStudent, setSelectedStudent] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteMessage, setDeleteMessage] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+  const [statusLoadingId, setStatusLoadingId] = useState(null);
+  const [statusMessage, setStatusMessage] = useState("");
+  const [statusError, setStatusError] = useState("");
 
   const dashboardData = {
     admin: {
@@ -69,6 +90,10 @@ function Dashboard({ role }) {
   const navigationItems = {
     admin: [
       { label: "Overview", icon: "▦", target: "overview" },
+      { label: "Create Teacher", icon: "➕", target: "create-teacher" },
+      { label: "Manage Users", icon: "👥", target: "manage-users" },
+      { label: "Manage Teachers", icon: "👨‍🏫", target: "manage-teachers" },
+      { label: "Manage Students", icon: "🎓", target: "manage-students" },
       { label: "Submissions", icon: "▤", target: "submissions" },
     ],
     teacher: [
@@ -81,6 +106,164 @@ function Dashboard({ role }) {
       { label: "My Progress", icon: "◉", target: "progress" },
       { label: "Available Tasks", icon: "▤", target: "tasks" },
     ],
+  };
+
+  const handleCreateTeacher = async (event) => {
+    event.preventDefault();
+    setTeacherCreateMessage("");
+    setTeacherCreateError("");
+
+    if (!teacherName.trim() || !teacherEmail.trim() || !teacherPassword) {
+      setTeacherCreateError("Please fill in all teacher details.");
+      return;
+    }
+
+    if (teacherPassword.length < 8) {
+      setTeacherCreateError("Password must be at least 8 characters.");
+      return;
+    }
+
+    setCreatingTeacher(true);
+
+    try {
+      const response = await fetch("http://localhost:5000/api/auth/create-teacher", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          name: teacherName.trim(),
+          email: teacherEmail.trim(),
+          password: teacherPassword,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to create teacher account.");
+      }
+
+      setTeacherCreateMessage(result.message || "Teacher account created successfully.");
+      setTeacherName("");
+      setTeacherEmail("");
+      setTeacherPassword("");
+
+      const usersResponse = await fetch("http://localhost:5000/api/auth/users", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const usersResult = await usersResponse.json();
+
+      if (usersResponse.ok) {
+        setUsers(usersResult.users || []);
+      }
+    } catch (err) {
+      setTeacherCreateError(err.message || "Something went wrong.");
+    } finally {
+      setCreatingTeacher(false);
+    }
+  };
+
+  const handleToggleUserStatus = async (targetUser) => {
+    if (!targetUser?._id || statusLoadingId) return;
+
+    const nextStatus = targetUser.isActive === false;
+
+    setStatusLoadingId(targetUser._id);
+    setStatusMessage("");
+    setStatusError("");
+
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/auth/users/${targetUser._id}/status`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ isActive: nextStatus }),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to update account status.");
+      }
+
+      const updatedUser = result.user;
+
+      if (!updatedUser) {
+        throw new Error("Updated user details were not returned by the server.");
+      }
+
+      setUsers((previous) =>
+        previous.map((item) =>
+          item._id === updatedUser._id ? updatedUser : item
+        )
+      );
+
+      setSelectedTeacher((previous) =>
+        previous?._id === updatedUser._id ? updatedUser : previous
+      );
+
+      setSelectedStudent((previous) =>
+        previous?._id === updatedUser._id ? updatedUser : previous
+      );
+
+      setStatusMessage(
+        `${updatedUser.name}'s account has been ${
+          nextStatus ? "activated" : "deactivated"
+        } successfully.`
+      );
+    } catch (err) {
+      setStatusError(err.message || "Something went wrong.");
+    } finally {
+      setStatusLoadingId(null);
+    }
+  };
+
+  const handleDeleteUser = async () => {
+    if (!deleteTarget?._id) return;
+
+    setDeleteLoading(true);
+    setDeleteMessage("");
+    setDeleteError("");
+
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/auth/users/${deleteTarget._id}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to delete this account.");
+      }
+
+      const deletedId = deleteTarget._id;
+      setUsers((previous) => previous.filter((item) => item._id !== deletedId));
+      setSelectedTeacher((previous) =>
+        previous?._id === deletedId ? null : previous
+      );
+      setSelectedStudent((previous) =>
+        previous?._id === deletedId ? null : previous
+      );
+      setDeleteTarget(null);
+      setDeleteMessage(result.message || "User account deleted successfully.");
+    } catch (err) {
+      setDeleteError(err.message || "Something went wrong.");
+    } finally {
+      setDeleteLoading(false);
+    }
   };
 
   const handleLogout = () => {
@@ -216,6 +399,74 @@ function Dashboard({ role }) {
 
     fetchSubmissions();
   }, [role, token]);
+
+  useEffect(() => {
+    const fetchUsers = async () => {
+      if (role !== "admin" || !token) return;
+
+      setUsersLoading(true);
+      setUsersError("");
+
+      try {
+        const response = await fetch("http://localhost:5000/api/auth/users", {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Failed to fetch users.");
+        }
+
+        setUsers(data.users || []);
+      } catch (error) {
+        setUsersError(error.message);
+      } finally {
+        setUsersLoading(false);
+      }
+    };
+
+    fetchUsers();
+  }, [role, token]);
+
+  const filteredUsers = users.filter((item) => {
+    const search = userSearch.toLowerCase();
+
+    return (
+      item.name?.toLowerCase().includes(search) ||
+      item.email?.toLowerCase().includes(search)
+    );
+  });
+
+  const filteredTeachers = users.filter((item) => {
+    if (item.role !== "teacher") return false;
+    const search = teacherSearch.toLowerCase();
+    return (
+      item.name?.toLowerCase().includes(search) ||
+      item.email?.toLowerCase().includes(search)
+    );
+  });
+
+  const filteredStudents = users.filter((item) => {
+    if (item.role !== "student") return false;
+    const search = studentSearch.toLowerCase();
+    return (
+      item.name?.toLowerCase().includes(search) ||
+      item.email?.toLowerCase().includes(search)
+    );
+  });
+
+  const totalUsers = users.length;
+
+  const totalTeachers = users.filter(
+    (item) => item.role === "teacher"
+  ).length;
+
+  const totalStudents = users.filter(
+    (item) => item.role === "student"
+  ).length;
 
   const openReview = (submission) => {
     setSelectedSubmission(submission);
@@ -504,7 +755,6 @@ function Dashboard({ role }) {
               <div className="welcome-decoration">✦</div>
             </section>
 
-
             <section className="dashboard-modules">
               {data.modules.map((module, index) => {
                 const moduleIcons = ["📊", "👥", "📝", "📈"];
@@ -526,7 +776,6 @@ function Dashboard({ role }) {
                 );
               })}
             </section>
-
 
             {role === "teacher" && (
               <section className="student-tasks" id="performance">
@@ -613,10 +862,657 @@ function Dashboard({ role }) {
                       </article>
                     ))}
                   </div>
-
-
                 )}
               </section>
+            )}
+
+            {role === "admin" && (
+              <section className="user-management-section" id="create-teacher">
+                <div className="section-heading">
+                  <div>
+                    <span className="section-eyebrow">ACCOUNT CREATION</span>
+                    <h2>Create Teacher</h2>
+                    <p>Add a teacher account to your institute.</p>
+                  </div>
+                </div>
+
+                <form className="create-teacher-card" onSubmit={handleCreateTeacher}>
+                  <div className="create-teacher-grid">
+                    <div className="create-teacher-field">
+                      <label htmlFor="teacher-name">Teacher Name</label>
+                      <input
+                        id="teacher-name"
+                        type="text"
+                        placeholder="Enter teacher name"
+                        value={teacherName}
+                        onChange={(e) => setTeacherName(e.target.value)}
+                        autoComplete="name"
+                        required
+                      />
+                    </div>
+
+                    <div className="create-teacher-field">
+                      <label htmlFor="teacher-email">Teacher Email</label>
+                      <input
+                        id="teacher-email"
+                        type="email"
+                        placeholder="Enter teacher email"
+                        value={teacherEmail}
+                        onChange={(e) => setTeacherEmail(e.target.value)}
+                        autoComplete="email"
+                        required
+                      />
+                    </div>
+
+                    <div className="create-teacher-field">
+                      <label htmlFor="teacher-password">Temporary Password</label>
+                      <input
+                        id="teacher-password"
+                        type="password"
+                        placeholder="Minimum 8 characters"
+                        value={teacherPassword}
+                        onChange={(e) => setTeacherPassword(e.target.value)}
+                        autoComplete="new-password"
+                        minLength={8}
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <button className="create-teacher-button" type="submit" disabled={creatingTeacher}>
+                    {creatingTeacher ? "Creating Account..." : "＋ Create Teacher"}
+                  </button>
+
+                  {teacherCreateMessage && (
+                    <p className="create-teacher-success">{teacherCreateMessage}</p>
+                  )}
+                  {teacherCreateError && (
+                    <p className="create-teacher-error">{teacherCreateError}</p>
+                  )}
+                </form>
+              </section>
+            )}
+
+            {role === "admin" && (
+              <section className="user-management-section" id="manage-users">
+                <div className="section-heading">
+                  <div>
+                    <span className="section-eyebrow">USER MANAGEMENT</span>
+                    <h2>Manage Users</h2>
+                    <p>View teachers and students registered on LearnHub.</p>
+                  </div>
+                </div>
+
+                <div className="user-stats-grid">
+                  <article className="user-stat-card">
+                    <span>Total Users</span>
+                    <h3>{totalUsers}</h3>
+                  </article>
+
+                  <article className="user-stat-card">
+                    <span>Total Teachers</span>
+                    <h3>{totalTeachers}</h3>
+                  </article>
+
+                  <article className="user-stat-card">
+                    <span>Total Students</span>
+                    <h3>{totalStudents}</h3>
+                  </article>
+                </div>
+
+                <div className="user-list-card">
+                  <div className="user-list-heading">
+                    <div>
+                      <h3>All Users</h3>
+                      <p>Search accounts by name or email address.</p>
+                    </div>
+
+                    <input
+                      type="text"
+                      placeholder="Search by name or email..."
+                      value={userSearch}
+                      onChange={(e) => setUserSearch(e.target.value)}
+                    />
+                  </div>
+
+                  {usersLoading ? (
+                    <p className="user-list-message">Loading users...</p>
+                  ) : usersError ? (
+                    <p className="user-list-error">{usersError}</p>
+                  ) : filteredUsers.length === 0 ? (
+                    <p className="user-list-message">No users found.</p>
+                  ) : (
+                    <div className="user-table-wrapper">
+                      <table className="user-management-table">
+                        <thead>
+                          <tr>
+                            <th>User</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th>Joined</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                          </tr>
+                        </thead>
+
+                        <tbody>
+                          {filteredUsers.map((item) => (
+                            <tr key={item._id}>
+                              <td>
+                                <div className="managed-user-name">
+                                  {item.profileImage ? (
+                                    <img
+                                      src={`http://localhost:5000${item.profileImage}`}
+                                      alt={item.name}
+                                    />
+                                  ) : (
+                                    <span className="managed-user-avatar">
+                                      {item.name?.charAt(0).toUpperCase()}
+                                    </span>
+                                  )}
+                                  <strong>{item.name}</strong>
+                                </div>
+                              </td>
+
+                              <td>{item.email}</td>
+
+                              <td>
+                                <span className={`managed-user-role ${item.role}`}>
+                                  {item.role}
+                                </span>
+                              </td>
+
+                              <td>
+                                {item.createdAt
+                                  ? new Date(item.createdAt).toLocaleDateString("en-IN")
+                                  : "—"}
+                              </td>
+
+                              <td>
+                                <span
+                                  className={`user-status-badge ${
+                                    item.isActive === false
+                                      ? "user-status-inactive"
+                                      : "user-status-active"
+                                  }`}
+                                >
+                                  {item.isActive === false ? "Inactive" : "Active"}
+                                </span>
+                              </td>
+
+                              <td>
+                                <div className="user-action-buttons">
+                                  <button
+                                    type="button"
+                                    className="view-user-button"
+                                    onClick={() =>
+                                      item.role === "teacher"
+                                        ? setSelectedTeacher(item)
+                                        : setSelectedStudent(item)
+                                    }
+                                  >
+                                    View Details
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className={`toggle-user-button ${
+                                      item.isActive === false ? "activate" : "deactivate"
+                                    }`}
+                                    onClick={() => handleToggleUserStatus(item)}
+                                    disabled={statusLoadingId === item._id}
+                                  >
+                                    {statusLoadingId === item._id
+                                      ? "Updating..."
+                                      : item.isActive === false
+                                        ? "Activate"
+                                        : "Deactivate"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="delete-user-button"
+                                    onClick={() => {
+                                      setDeleteMessage("");
+                                      setDeleteError("");
+                                      setDeleteTarget(item);
+                                    }}
+                                  >
+                                    Delete
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {role === "admin" && (
+              <section className="user-management-section" id="manage-teachers">
+                <div className="section-heading">
+                  <div>
+                    <span className="section-eyebrow">TEACHER MANAGEMENT</span>
+                    <h2>Manage Teachers</h2>
+                    <p>View all teacher accounts in your institute.</p>
+                  </div>
+                </div>
+
+                <div className="user-list-card">
+                  <div className="user-list-heading">
+                    <div>
+                      <h3>All Teachers ({totalTeachers})</h3>
+                      <p>Teacher name, email address and joining date.</p>
+                    </div>
+
+                    <input
+                      type="text"
+                      placeholder="Search teachers..."
+                      value={teacherSearch}
+                      onChange={(e) => setTeacherSearch(e.target.value)}
+                    />
+                  </div>
+
+                  {usersLoading ? (
+                    <p className="user-list-message">Loading teachers...</p>
+                  ) : usersError ? (
+                    <p className="user-list-error">{usersError}</p>
+                  ) : filteredTeachers.length === 0 ? (
+                    <p className="user-list-message">No teachers found.</p>
+                  ) : (
+                    <div className="user-table-wrapper">
+                      <table className="user-management-table">
+                        <thead>
+                          <tr>
+                            <th>Teacher</th>
+                            <th>Email</th>
+                            <th>Joined</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                          </tr>
+                        </thead>
+
+                        <tbody>
+                          {filteredTeachers.map((item) => (
+                            <tr key={item._id}>
+                              <td>
+                                <div className="managed-user-name">
+                                  {item.profileImage ? (
+                                    <img
+                                      src={`http://localhost:5000${item.profileImage}`}
+                                      alt={item.name}
+                                    />
+                                  ) : (
+                                    <span className="managed-user-avatar">
+                                      {item.name?.charAt(0).toUpperCase()}
+                                    </span>
+                                  )}
+                                  <strong>{item.name}</strong>
+                                </div>
+                              </td>
+
+                              <td>{item.email}</td>
+
+                              <td>
+                                {item.createdAt
+                                  ? new Date(item.createdAt).toLocaleDateString("en-IN")
+                                  : "—"}
+                              </td>
+
+                              <td>
+                                <span
+                                  className={`user-status-badge ${
+                                    item.isActive === false
+                                      ? "user-status-inactive"
+                                      : "user-status-active"
+                                  }`}
+                                >
+                                  {item.isActive === false ? "Inactive" : "Active"}
+                                </span>
+                              </td>
+
+                              <td>
+                                <div className="user-action-buttons">
+                                  <button
+                                    type="button"
+                                    className="view-user-button"
+                                    onClick={() => setSelectedTeacher(item)}
+                                  >
+                                    View Details
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className={`toggle-user-button ${
+                                      item.isActive === false ? "activate" : "deactivate"
+                                    }`}
+                                    onClick={() => handleToggleUserStatus(item)}
+                                    disabled={statusLoadingId === item._id}
+                                  >
+                                    {statusLoadingId === item._id
+                                      ? "Updating..."
+                                      : item.isActive === false
+                                        ? "Activate"
+                                        : "Deactivate"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="delete-user-button"
+                                    onClick={() => {
+                                      setDeleteMessage("");
+                                      setDeleteError("");
+                                      setDeleteTarget(item);
+                                    }}
+                                  >
+                                    Delete
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                {selectedTeacher && (
+                  <div
+                    className="user-details-overlay"
+                    onClick={() => setSelectedTeacher(null)}
+                  >
+                    <div
+                      className="user-details-modal"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        className="user-details-close"
+                        onClick={() => setSelectedTeacher(null)}
+                      >
+                        ×
+                      </button>
+
+                      <div className="user-details-header">
+                        {selectedTeacher.profileImage ? (
+                          <img
+                            src={`http://localhost:5000${selectedTeacher.profileImage}`}
+                            alt={selectedTeacher.name}
+                          />
+                        ) : (
+                          <div className="user-details-avatar">
+                            {selectedTeacher.name?.charAt(0).toUpperCase()}
+                          </div>
+                        )}
+
+                        <h2>{selectedTeacher.name}</h2>
+                        <span className="managed-user-role teacher">
+                          Teacher
+                        </span>
+                      </div>
+
+                      <div className="user-details-info">
+                        <p>
+                          <strong>Name:</strong> {selectedTeacher.name}
+                        </p>
+                        <p>
+                          <strong>Email:</strong> {selectedTeacher.email}
+                        </p>
+                        <p>
+                          <strong>Role:</strong> Teacher
+                        </p>
+                        <p>
+                          <strong>Status:</strong>{" "}
+                          <span
+                            className={`user-status-badge ${
+                              selectedTeacher.isActive === false
+                                ? "user-status-inactive"
+                                : "user-status-active"
+                            }`}
+                          >
+                            {selectedTeacher.isActive === false ? "Inactive" : "Active"}
+                          </span>
+                        </p>
+                        <p>
+                          <strong>Joined:</strong>{" "}
+                          {selectedTeacher.createdAt
+                            ? new Date(selectedTeacher.createdAt).toLocaleDateString("en-IN")
+                            : "—"}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {role === "admin" && (
+              <section className="user-management-section" id="manage-students">
+                <div className="section-heading">
+                  <div>
+                    <span className="section-eyebrow">STUDENT MANAGEMENT</span>
+                    <h2>Manage Students</h2>
+                    <p>View all students registered on LearnHub.</p>
+                  </div>
+                </div>
+
+                <div className="user-list-card">
+                  <div className="user-list-heading">
+                    <div>
+                      <h3>All Students ({totalStudents})</h3>
+                      <p>Student name, email address and joining date.</p>
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="Search students..."
+                      value={studentSearch}
+                      onChange={(e) => setStudentSearch(e.target.value)}
+                    />
+                  </div>
+
+                  {usersLoading ? (
+                    <p className="user-list-message">Loading students...</p>
+                  ) : usersError ? (
+                    <p className="user-list-error">{usersError}</p>
+                  ) : filteredStudents.length === 0 ? (
+                    <p className="user-list-message">No students found.</p>
+                  ) : (
+                    <div className="user-table-wrapper">
+                      <table className="user-management-table">
+                        <thead>
+                          <tr>
+                            <th>Student</th>
+                            <th>Email</th>
+                            <th>Joined</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredStudents.map((item) => (
+                            <tr key={item._id}>
+                              <td>
+                                <div className="managed-user-name">
+                                  {item.profileImage ? (
+                                    <img src={`http://localhost:5000${item.profileImage}`} alt={item.name} />
+                                  ) : (
+                                    <span className="managed-user-avatar">{item.name?.charAt(0).toUpperCase()}</span>
+                                  )}
+                                  <strong>{item.name}</strong>
+                                </div>
+                              </td>
+                              <td>{item.email}</td>
+                              <td>{item.createdAt ? new Date(item.createdAt).toLocaleDateString("en-IN") : "—"}</td>
+                              <td>
+                                <span
+                                  className={`user-status-badge ${
+                                    item.isActive === false
+                                      ? "user-status-inactive"
+                                      : "user-status-active"
+                                  }`}
+                                >
+                                  {item.isActive === false ? "Inactive" : "Active"}
+                                </span>
+                              </td>
+                              <td>
+                                <div className="user-action-buttons">
+                                  <button
+                                    type="button"
+                                    className="view-user-button"
+                                    onClick={() => setSelectedStudent(item)}
+                                  >
+                                    View Details
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className={`toggle-user-button ${
+                                      item.isActive === false ? "activate" : "deactivate"
+                                    }`}
+                                    onClick={() => handleToggleUserStatus(item)}
+                                    disabled={statusLoadingId === item._id}
+                                  >
+                                    {statusLoadingId === item._id
+                                      ? "Updating..."
+                                      : item.isActive === false
+                                        ? "Activate"
+                                        : "Deactivate"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="delete-user-button"
+                                    onClick={() => {
+                                      setDeleteMessage("");
+                                      setDeleteError("");
+                                      setDeleteTarget(item);
+                                    }}
+                                  >
+                                    Delete
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                {selectedStudent && (
+                  <div
+                    className="user-details-overlay"
+                    onClick={() => setSelectedStudent(null)}
+                  >
+                    <div
+                      className="user-details-modal"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        className="user-details-close"
+                        onClick={() => setSelectedStudent(null)}
+                      >
+                        ×
+                      </button>
+
+                      <div className="user-details-header">
+                        {selectedStudent.profileImage ? (
+                          <img
+                            src={`http://localhost:5000${selectedStudent.profileImage}`}
+                            alt={selectedStudent.name}
+                          />
+                        ) : (
+                          <div className="user-details-avatar">
+                            {selectedStudent.name?.charAt(0).toUpperCase()}
+                          </div>
+                        )}
+                        <h2>{selectedStudent.name}</h2>
+                        <span className="managed-user-role student">Student</span>
+                      </div>
+
+                      <div className="user-details-info">
+                        <p><strong>Name:</strong> {selectedStudent.name}</p>
+                        <p><strong>Email:</strong> {selectedStudent.email}</p>
+                        <p><strong>Role:</strong> Student</p>
+                        <p>
+                          <strong>Status:</strong>{" "}
+                          <span
+                            className={`user-status-badge ${
+                              selectedStudent.isActive === false
+                                ? "user-status-inactive"
+                                : "user-status-active"
+                            }`}
+                          >
+                            {selectedStudent.isActive === false ? "Inactive" : "Active"}
+                          </span>
+                        </p>
+                        <p>
+                          <strong>Joined:</strong>{" "}
+                          {selectedStudent.createdAt
+                            ? new Date(selectedStudent.createdAt).toLocaleDateString("en-IN")
+                            : "—"}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {role === "admin" && deleteMessage && (
+              <p className="user-delete-message success">{deleteMessage}</p>
+            )}
+            {role === "admin" && deleteError && (
+              <p className="user-delete-message error">{deleteError}</p>
+            )}
+            {role === "admin" && statusMessage && (
+              <p className="user-delete-message success">{statusMessage}</p>
+            )}
+            {role === "admin" && statusError && (
+              <p className="user-delete-message error">{statusError}</p>
+            )}
+
+            {role === "admin" && deleteTarget && (
+              <div
+                className="user-details-overlay"
+                onClick={() => !deleteLoading && setDeleteTarget(null)}
+              >
+                <div
+                  className="delete-confirm-modal"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <div className="delete-confirm-icon">!</div>
+                  <h2>Delete User Account?</h2>
+                  <p>
+                    Are you sure you want to delete <strong>{deleteTarget.name}</strong>'s
+                    {" "}{deleteTarget.role} account? This action cannot be undone.
+                  </p>
+                  <div className="delete-confirm-user">
+                    <strong>{deleteTarget.name}</strong>
+                    <span>{deleteTarget.email}</span>
+                    <small>{deleteTarget.role}</small>
+                  </div>
+                  <div className="delete-confirm-actions">
+                    <button
+                      type="button"
+                      className="cancel-delete-button"
+                      onClick={() => setDeleteTarget(null)}
+                      disabled={deleteLoading}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className="confirm-delete-button"
+                      onClick={handleDeleteUser}
+                      disabled={deleteLoading}
+                    >
+                      {deleteLoading ? "Deleting..." : "Yes, Delete Account"}
+                    </button>
+                  </div>
+                </div>
+              </div>
             )}
 
             {(role === "teacher" || role === "admin") && (
@@ -816,7 +1712,6 @@ function Dashboard({ role }) {
                   </div>
                 </div>
 
-
                 <div className="task-grid progress-stats-grid">
                   <article className="task-card progress-stat-card stat-blue">
                     <div className="stat-card-top">
@@ -863,7 +1758,6 @@ function Dashboard({ role }) {
                     <p>Your average reviewed score</p>
                   </article>
                 </div>
-
 
                 <div className="task-card">
                   <h3>Level-wise Progress</h3>
@@ -996,90 +1890,88 @@ function Dashboard({ role }) {
                               : "View Details"}
                           </button>
 
-                          
-{selectedTask?._id === task._id && (
-  <div className="task-detail-panel">
-    <div className="task-detail-heading">
-      <div>
-        <span className="task-detail-eyebrow">TASK INFORMATION</span>
-        <h4>Task Overview</h4>
-      </div>
-      <span className="task-detail-icon">📘</span>
-    </div>
+                          {selectedTask?._id === task._id && (
+                            <div className="task-detail-panel">
+                              <div className="task-detail-heading">
+                                <div>
+                                  <span className="task-detail-eyebrow">TASK INFORMATION</span>
+                                  <h4>Task Overview</h4>
+                                </div>
+                                <span className="task-detail-icon">📘</span>
+                              </div>
 
-    <div className="task-detail-description">
-      <h5>About this Task</h5>
-      <p>{task.description}</p>
-    </div>
+                              <div className="task-detail-description">
+                                <h5>About this Task</h5>
+                                <p>{task.description}</p>
+                              </div>
 
-    <div className="task-detail-info-grid">
-      <div className="task-info-item">
-        <span>📚 Domain</span>
-        <strong>{task.domain?.name || "General"}</strong>
-      </div>
-      <div className="task-info-item">
-        <span>⚡ Difficulty</span>
-        <strong>{task.level}</strong>
-      </div>
-      <div className="task-info-item">
-        <span>📅 Deadline</span>
-        <strong>{formatDate(task.deadline)}</strong>
-      </div>
-      <div className="task-info-item">
-        <span>👨‍🏫 Assigned By</span>
-        <strong>{task.teacher?.name || "Not specified"}</strong>
-      </div>
-    </div>
+                              <div className="task-detail-info-grid">
+                                <div className="task-info-item">
+                                  <span>📚 Domain</span>
+                                  <strong>{task.domain?.name || "General"}</strong>
+                                </div>
+                                <div className="task-info-item">
+                                  <span>⚡ Difficulty</span>
+                                  <strong>{task.level}</strong>
+                                </div>
+                                <div className="task-info-item">
+                                  <span>📅 Deadline</span>
+                                  <strong>{formatDate(task.deadline)}</strong>
+                                </div>
+                                <div className="task-info-item">
+                                  <span>👨‍🏫 Assigned By</span>
+                                  <strong>{task.teacher?.name || "Not specified"}</strong>
+                                </div>
+                              </div>
 
-    <div className="submission-form">
-      <div className="submission-form-heading">
-        <div>
-          <span className="task-detail-eyebrow">YOUR WORK</span>
-          <h4>Submit Your Task</h4>
-          <p>Write your answer or upload your project file.</p>
-        </div>
-        <span className="submission-form-icon">📤</span>
-      </div>
+                              <div className="submission-form">
+                                <div className="submission-form-heading">
+                                  <div>
+                                    <span className="task-detail-eyebrow">YOUR WORK</span>
+                                    <h4>Submit Your Task</h4>
+                                    <p>Write your answer or upload your project file.</p>
+                                  </div>
+                                  <span className="submission-form-icon">📤</span>
+                                </div>
 
-      <label>Your Answer</label>
-      <textarea
-        placeholder="Write your answer here..."
-        value={answer}
-        onChange={(e) => setAnswer(e.target.value)}
-        rows="5"
-      />
+                                <label>Your Answer</label>
+                                <textarea
+                                  placeholder="Write your answer here..."
+                                  value={answer}
+                                  onChange={(e) => setAnswer(e.target.value)}
+                                  rows="5"
+                                />
 
-      <label>Upload Code / Project File</label>
-      <input
-        key={selectedFile ? selectedFile.name : "empty"}
-        type="file"
-        accept=".pdf,.docx,.txt,.zip,.js,.jsx,.html,.css,.py,.java,.cpp,.c,.sql"
-        onChange={(e) =>
-          setSelectedFile(e.target.files[0] || null)
-        }
-      />
+                                <label>Upload Code / Project File</label>
+                                <input
+                                  key={selectedFile ? selectedFile.name : "empty"}
+                                  type="file"
+                                  accept=".pdf,.docx,.txt,.zip,.js,.jsx,.html,.css,.py,.java,.cpp,.c,.sql"
+                                  onChange={(e) =>
+                                    setSelectedFile(e.target.files[0] || null)
+                                  }
+                                />
 
-      {selectedFile && (
-        <p className="selected-file-name">
-          📎 Selected: {selectedFile.name}
-        </p>
-      )}
+                                {selectedFile && (
+                                  <p className="selected-file-name">
+                                    📎 Selected: {selectedFile.name}
+                                  </p>
+                                )}
 
-      <button
-        className="task-details-button"
-        onClick={() => handleSubmission(task._id)}
-        disabled={submitting}
-      >
-        {submitting ? "Submitting..." : "Submit Task →"}
-      </button>
+                                <button
+                                  className="task-details-button"
+                                  onClick={() => handleSubmission(task._id)}
+                                  disabled={submitting}
+                                >
+                                  {submitting ? "Submitting..." : "Submit Task →"}
+                                </button>
 
-      {submissionMessage && (
-        <p className="submission-message">{submissionMessage}</p>
-      )}
-    </div>
-  </div>
-)}
-
+                                {submissionMessage && (
+                                  <p className="submission-message">{submissionMessage}</p>
+                                )}
+                              </div>
+                            </div>
+                          )}
                         </article>
                       );
                     })}

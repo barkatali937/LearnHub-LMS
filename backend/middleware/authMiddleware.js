@@ -1,7 +1,8 @@
 
 import jwt from "jsonwebtoken";
+import User from "../models/User.js";
 
-export const protect = (req, res, next) => {
+export const protect = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
 
@@ -15,7 +16,25 @@ export const protect = (req, res, next) => {
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    req.user = decoded;
+    // Fetch latest account status from database
+    const user = await User.findById(decoded.id);
+
+    if (!user) {
+      return res.status(401).json({
+        message: "Account not found. Please login again.",
+      });
+    }
+
+    if (user.isActive === false) {
+      return res.status(403).json({
+        message: "Your account has been deactivated. Please contact the administrator.",
+      });
+    }
+
+    req.user = {
+      id: user._id.toString(),
+      role: user.role,
+    };
 
     next();
   } catch (error) {
@@ -36,4 +55,3 @@ export const authorizeRoles = (...roles) => {
     next();
   };
 };
-
