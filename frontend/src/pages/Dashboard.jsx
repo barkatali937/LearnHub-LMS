@@ -51,6 +51,19 @@ function Dashboard({ role }) {
   const [statusLoadingId, setStatusLoadingId] = useState(null);
   const [statusMessage, setStatusMessage] = useState("");
   const [statusError, setStatusError] = useState("");
+  const [taskTitle, setTaskTitle] = useState("");
+  const [taskDescription, setTaskDescription] = useState("");
+  const [taskDomain, setTaskDomain] = useState("");
+  const [taskLevel, setTaskLevel] = useState("beginner");
+  const [taskDeadline, setTaskDeadline] = useState("");
+  const [taskSaving, setTaskSaving] = useState(false);
+  const [taskMessage, setTaskMessage] = useState("");
+  const [taskError, setTaskError] = useState("");
+  const [editingTaskId, setEditingTaskId] = useState(null);
+  const [taskDeletingId, setTaskDeletingId] = useState(null);
+  const [teacherTaskSearch, setTeacherTaskSearch] = useState("");
+  const [teacherTaskDomainFilter, setTeacherTaskDomainFilter] = useState("all");
+  const [teacherTaskLevelFilter, setTeacherTaskLevelFilter] = useState("all");
 
   const dashboardData = {
     admin: {
@@ -87,6 +100,20 @@ function Dashboard({ role }) {
 
   const data = dashboardData[role];
 
+  const currentUserId = user?._id || user?.id;
+
+const teacherTasks = tasks.filter((task) => {
+  const taskTeacherId =
+    typeof task.teacher === "object" && task.teacher !== null
+      ? task.teacher._id || task.teacher.id
+      : task.teacher;
+
+  return (
+    currentUserId &&
+    taskTeacherId &&
+    String(taskTeacherId) === String(currentUserId)
+  );
+});
   const navigationItems = {
     admin: [
       { label: "Overview", icon: "▦", target: "overview" },
@@ -98,6 +125,8 @@ function Dashboard({ role }) {
     ],
     teacher: [
       { label: "Overview", icon: "▦", target: "overview" },
+      { label: "Create Tasks", icon: "➕", target: "manage-tasks" },
+      { label: "My Created Tasks", icon: "▤", target: "my-created-tasks" },
       { label: "Performance", icon: "◉", target: "performance" },
       { label: "Submissions", icon: "▤", target: "submissions" },
     ],
@@ -106,6 +135,161 @@ function Dashboard({ role }) {
       { label: "My Progress", icon: "◉", target: "progress" },
       { label: "Available Tasks", icon: "▤", target: "tasks" },
     ],
+  };
+
+  const fetchTeacherTasks = async () => {
+    try {
+      const response = await fetch("http://localhost:5000/api/tasks", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to load tasks.");
+      }
+
+      setTasks(result.tasks || []);
+    } catch (err) {
+      setTaskError(err.message || "Unable to load tasks.");
+    }
+  };
+
+  const resetTaskForm = () => {
+    setTaskTitle("");
+    setTaskDescription("");
+    setTaskDomain("");
+    setTaskLevel("beginner");
+    setTaskDeadline("");
+    setEditingTaskId(null);
+  };
+
+  const handleTaskSubmit = async (event) => {
+    event.preventDefault();
+
+    setTaskMessage("");
+    setTaskError("");
+
+    if (
+      !taskTitle.trim() ||
+      !taskDescription.trim() ||
+      !taskDomain ||
+      !taskLevel ||
+      !taskDeadline
+    ) {
+      setTaskError("Please fill in all task details.");
+      return;
+    }
+
+    setTaskSaving(true);
+
+    try {
+      const url = editingTaskId
+        ? `http://localhost:5000/api/tasks/${editingTaskId}`
+        : "http://localhost:5000/api/tasks";
+
+      const response = await fetch(url, {
+        method: editingTaskId ? "PUT" : "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          title: taskTitle.trim(),
+          description: taskDescription.trim(),
+          domain: taskDomain,
+          level: taskLevel,
+          deadline: taskDeadline,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to save task.");
+      }
+
+      setTaskMessage(
+        result.message ||
+          (editingTaskId
+            ? "Task updated successfully."
+            : "Task created successfully.")
+      );
+
+      resetTaskForm();
+      await fetchTeacherTasks();
+    } catch (err) {
+      setTaskError(err.message || "Something went wrong.");
+    } finally {
+      setTaskSaving(false);
+    }
+  };
+
+  const handleEditTask = (task) => {
+    setEditingTaskId(task._id);
+    setTaskTitle(task.title || "");
+    setTaskDescription(task.description || "");
+    setTaskDomain(task.domain?._id || task.domain || "");
+    setTaskLevel(task.level || "beginner");
+
+    const deadline = new Date(task.deadline);
+    const localDeadline = new Date(
+      deadline.getTime() - deadline.getTimezoneOffset() * 60000
+    );
+
+    setTaskDeadline(localDeadline.toISOString().slice(0, 16));
+    setTaskMessage("");
+    setTaskError("");
+
+    document.getElementById("manage-tasks")?.scrollIntoView({
+      behavior: "smooth",
+    });
+  };
+
+  const handleDeleteTask = async (taskId) => {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this task?"
+    );
+
+    if (!confirmed) return;
+
+    setTaskDeletingId(taskId);
+    setTaskMessage("");
+    setTaskError("");
+
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/tasks/${taskId}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to delete task.");
+      }
+
+      setTasks((previous) =>
+        previous.filter((task) => task._id !== taskId)
+      );
+
+      if (editingTaskId === taskId) {
+        resetTaskForm();
+      }
+
+      setTaskMessage(result.message || "Task deleted successfully.");
+    } catch (err) {
+      setTaskError(err.message || "Something went wrong.");
+    } finally {
+      setTaskDeletingId(null);
+    }
   };
 
   const handleCreateTeacher = async (event) => {
@@ -372,6 +556,50 @@ function Dashboard({ role }) {
   }, [role, token]);
 
   useEffect(() => {
+    if (role !== "teacher" || !token) return;
+
+    const fetchTeacherData = async () => {
+      setLoading(true);
+      setTaskError("");
+
+      try {
+        const [taskResponse, domainResponse] = await Promise.all([
+          fetch("http://localhost:5000/api/tasks", {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }),
+          fetch("http://localhost:5000/api/domains", {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }),
+        ]);
+
+        const taskResult = await taskResponse.json();
+        const domainResult = await domainResponse.json();
+
+        if (!taskResponse.ok) {
+          throw new Error(taskResult.message || "Unable to load tasks.");
+        }
+
+        if (!domainResponse.ok) {
+          throw new Error(domainResult.message || "Unable to load domains.");
+        }
+
+        setTasks(taskResult.tasks || []);
+        setDomains(domainResult.domains || []);
+      } catch (err) {
+        setTaskError(err.message || "Something went wrong.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchTeacherData();
+  }, [role, token]);
+
+  useEffect(() => {
     if ((role !== "teacher" && role !== "admin") || !token) return;
 
     const fetchSubmissions = async () => {
@@ -550,6 +778,22 @@ function Dashboard({ role }) {
       domainFilter === "all" || task.domain?.name === domainFilter;
     const matchesLevel = levelFilter === "all" || task.level === levelFilter;
     return matchesDomain && matchesLevel;
+  });
+
+  const filteredTeacherTasks = teacherTasks.filter((task) => {
+    const search = teacherTaskSearch.toLowerCase().trim();
+
+    const matchesSearch = task.title?.toLowerCase().includes(search);
+
+    const matchesDomain =
+      teacherTaskDomainFilter === "all" ||
+      task.domain?.name === teacherTaskDomainFilter;
+
+    const matchesLevel =
+      teacherTaskLevelFilter === "all" ||
+      task.level === teacherTaskLevelFilter;
+
+    return matchesSearch && matchesDomain && matchesLevel;
   });
 
   const formatDate = (date) => {
@@ -776,6 +1020,243 @@ function Dashboard({ role }) {
                 );
               })}
             </section>
+
+            {role === "teacher" && (
+              <section className="user-management-section" id="manage-tasks">
+                <div className="section-heading">
+                  <div>
+                    <span className="section-eyebrow">TASK MANAGEMENT</span>
+                    <h2>{editingTaskId ? "Edit Task" : "Create New Task"}</h2>
+                    <p>
+                      Create learning tasks and manage the tasks assigned by you.
+                    </p>
+                  </div>
+                </div>
+
+                <form className="create-teacher-card" onSubmit={handleTaskSubmit}>
+                  <div className="create-teacher-grid">
+                    <div className="create-teacher-field">
+                      <label htmlFor="task-title">Task Title</label>
+                      <input
+                        id="task-title"
+                        type="text"
+                        placeholder="Enter task title"
+                        value={taskTitle}
+                        onChange={(e) => setTaskTitle(e.target.value)}
+                        required
+                      />
+                    </div>
+
+                    <div className="create-teacher-field">
+                      <label htmlFor="task-domain">Learning Domain</label>
+                      <select
+                        id="task-domain"
+                        value={taskDomain}
+                        onChange={(e) => setTaskDomain(e.target.value)}
+                        required
+                      >
+                        <option value="">Select Domain</option>
+                        {domains.map((domain) => (
+                          <option key={domain._id} value={domain._id}>
+                            {domain.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="create-teacher-field">
+                      <label htmlFor="task-level">Difficulty Level</label>
+                      <select
+                        id="task-level"
+                        value={taskLevel}
+                        onChange={(e) => setTaskLevel(e.target.value)}
+                        required
+                      >
+                        <option value="beginner">Beginner</option>
+                        <option value="intermediate">Intermediate</option>
+                        <option value="advanced">Advanced</option>
+                      </select>
+                    </div>
+
+                    <div className="create-teacher-field">
+                      <label htmlFor="task-deadline">Submission Deadline</label>
+                      <input
+                        id="task-deadline"
+                        type="datetime-local"
+                        value={taskDeadline}
+                        onChange={(e) => setTaskDeadline(e.target.value)}
+                        min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+                          .toISOString()
+                          .slice(0, 16)}
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="create-teacher-field">
+                    <label htmlFor="task-description">Task Description</label>
+                    <textarea
+                      id="task-description"
+                      rows="5"
+                      placeholder="Explain the task and its requirements..."
+                      value={taskDescription}
+                      onChange={(e) => setTaskDescription(e.target.value)}
+                      required
+                    />
+                  </div>
+
+                  <div className="user-action-buttons">
+                    <button
+                      className="create-teacher-button"
+                      type="submit"
+                      disabled={taskSaving}
+                    >
+                      {taskSaving
+                        ? "Saving..."
+                        : editingTaskId
+                          ? "Update Task"
+                          : "＋ Create Task"}
+                    </button>
+
+                    {editingTaskId && (
+                      <button
+                        type="button"
+                        className="view-user-button"
+                        onClick={resetTaskForm}
+                        disabled={taskSaving}
+                      >
+                        Cancel Editing
+                      </button>
+                    )}
+                  </div>
+
+                  {taskMessage && (
+                    <p className="create-teacher-success">{taskMessage}</p>
+                  )}
+
+                  {taskError && (
+                    <p className="create-teacher-error">{taskError}</p>
+                  )}
+                </form>
+
+                <div
+                  className="section-heading"
+                  id="my-created-tasks"
+                  style={{ marginTop: "35px" }}
+                >
+                  <div>
+                    <span className="section-eyebrow">YOUR TASKS</span>
+                    <h2>My Created Tasks</h2>
+                    <p>View, search, filter, edit and delete your created tasks.</p>
+                  </div>
+
+                  <span className="task-count">
+                    {filteredTeacherTasks.length} Tasks
+                  </span>
+                </div>
+
+                <div className="task-filters teacher-task-filters">
+                  <input
+                    type="text"
+                    placeholder="Search tasks by title..."
+                    value={teacherTaskSearch}
+                    onChange={(e) => setTeacherTaskSearch(e.target.value)}
+                  />
+
+                  <select
+                    value={teacherTaskDomainFilter}
+                    onChange={(e) => setTeacherTaskDomainFilter(e.target.value)}
+                  >
+                    <option value="all">All Domains</option>
+                    {domains.map((domain) => (
+                      <option key={domain._id} value={domain.name}>
+                        {domain.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={teacherTaskLevelFilter}
+                    onChange={(e) => setTeacherTaskLevelFilter(e.target.value)}
+                  >
+                    <option value="all">All Difficulty Levels</option>
+                    <option value="beginner">Beginner</option>
+                    <option value="intermediate">Intermediate</option>
+                    <option value="advanced">Advanced</option>
+                  </select>
+                </div>
+
+                {loading && (
+                  <p className="task-message">Loading your tasks...</p>
+                )}
+
+                {!loading && filteredTeacherTasks.length === 0 && (
+                  <div className="task-empty">
+                    <h3>
+                      {teacherTasks.length === 0
+                        ? "No tasks created yet"
+                        : "No matching tasks found"}
+                    </h3>
+                    <p>
+                      {teacherTasks.length === 0
+                        ? "Create your first learning task using the form above."
+                        : "Try changing your search or filters."}
+                    </p>
+                  </div>
+                )}
+
+                {!loading && (
+                  <div className="task-grid">
+                    {filteredTeacherTasks.map((task) => (
+                      <article className="task-card available-task-card" key={task._id}>
+                        <div className="available-task-header">
+                          <span className={`task-level ${task.level}`}>
+                            {task.level}
+                          </span>
+
+                          <span className="available-task-domain">
+                            {task.domain?.name || "General"}
+                          </span>
+                        </div>
+
+                        <h3>{task.title}</h3>
+
+                        <p className="task-description">
+                          {task.description}
+                        </p>
+
+                        <div className="task-meta">
+                          <span>Deadline: {formatDate(task.deadline)}</span>
+                          <span>Created: {formatDate(task.createdAt)}</span>
+                        </div>
+
+                        <div className="user-action-buttons">
+                          <button
+                            type="button"
+                            className="view-user-button"
+                            onClick={() => handleEditTask(task)}
+                            disabled={taskDeletingId === task._id}
+                          >
+                            Edit Task
+                          </button>
+
+                          <button
+                            type="button"
+                            className="delete-user-button"
+                            onClick={() => handleDeleteTask(task._id)}
+                            disabled={taskDeletingId === task._id}
+                          >
+                            {taskDeletingId === task._id
+                              ? "Deleting..."
+                              : "Delete Task"}
+                          </button>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
 
             {role === "teacher" && (
               <section className="student-tasks" id="performance">

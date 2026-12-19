@@ -5177,3 +5177,317 @@ main.profile-page {
   flex-wrap: wrap;
   gap: 7px;
 }
+/* =========================================
+   LEARNHUB - FINAL CREATE TASK FORM
+========================================= */
+
+.dashboard-page #manage-tasks {
+  width: 100%;
+  margin: 30px 0;
+}
+
+.dashboard-page #manage-tasks .section-heading {
+  margin-bottom: 22px;
+}
+
+.dashboard-page #manage-tasks .section-heading h2 {
+  color: #172b4d;
+  font-size: 26px;
+  font-weight: 700;
+  margin: 8px 0;
+}
+
+.dashboard-page #manage-tasks .section-heading p {
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.dashboard-page #manage-tasks form.create-teacher-card {
+  display: block;
+  width: 100%;
+  padding: 30px;
+  margin: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 17px;
+  background: #ffffff;
+  box-shadow: 0 8px 25px rgba(30, 50, 85, 0.06);
+}
+
+.dashboard-page #manage-tasks .create-teacher-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  margin-bottom: 22px;
+}
+
+.dashboard-page #manage-tasks .create-teacher-field {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  margin: 0 0 20px;
+}
+
+.dashboard-page #manage-tasks .create-teacher-grid .create-teacher-field {
+  margin: 0;
+}
+
+.dashboard-page #manage-tasks .create-teacher-field label {
+  color: #334155;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.dashboard-page #manage-tasks .create-teacher-field input,
+.dashboard-page #manage-tasks .create-teacher-field select,
+.dashboard-page #manage-tasks .create-teacher-field textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 13px 15px;
+  border: 1px solid #d7dfeb;
+  border-radius: 10px;
+  background: #fbfcff;
+  color: #26334a;
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  box-sizing: border-box;
+  transition: .2s ease;
+}
+
+.dashboard-page #manage-tasks .create-teacher-field textarea {
+  min-height: 145px;
+  resize: vertical;
+  line-height: 1.7;
+}
+
+.dashboard-page #manage-tasks .create-teacher-field input:focus,
+.dashboard-page #manage-tasks .create-teacher-field select:focus,
+.dashboard-page #manage-tasks .create-teacher-field textarea:focus {
+  border-color: #4779e8;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(71, 121, 232, .12);
+}
+
+.dashboard-page #manage-tasks .user-action-buttons {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.dashboard-page #manage-tasks .create-teacher-button {
+  min-height: 46px;
+  padding: 12px 25px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(110deg, #315bd4, #5579ed);
+  color: white;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: .2s ease;
+}
+
+.dashboard-page #manage-tasks .create-teacher-button:hover {
+  box-shadow: 0 6px 15px rgba(49, 91, 212, .2);
+  transform: translateY(-2px);
+}
+
+.dashboard-page #manage-tasks .create-teacher-button:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.dashboard-page #manage-tasks .create-teacher-success,
+.dashboard-page #manage-tasks .create-teacher-error {
+  padding: 13px 15px;
+  margin-top: 15px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+
+.dashboard-page #manage-tasks .create-teacher-success {
+  background: #effaf3;
+  color: #15803d;
+}
+
+.dashboard-page #manage-tasks .create-teacher-error {
+  background: #fff1f2;
+  color: #be123c;
+}
+
+/* =========================================
+   LEARNHUB - STUDENT TASK ALIGNMENT
+   ONLY AVAILABLE TASKS SECTION
+========================================= */
+
+.dashboard-page #tasks .task-grid {
+  display: block !important;
+  width: 100%;
+  column-count: 2;
+  column-gap: 22px;
+}
+
+.dashboard-page #tasks .task-grid > .available-task-card {
+  display: inline-flex !important;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  margin: 0 0 22px;
+  padding: 24px;
+  vertical-align: top;
+  break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+  box-sizing: border-box;
+}
+
+.dashboard-page #tasks .available-task-card h3 {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-page #tasks .available-task-card .task-description {
+  min-height: 0;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-page #tasks .available-task-card .task-meta {
+  width: 100%;
+}
+
+.dashboard-page #tasks .available-task-card .task-meta span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-page #tasks .available-task-card .task-details-button {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.dashboard-page #tasks .available-task-card .task-detail-panel {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-page #tasks .available-task-card .submission-form {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.dashboard-page #tasks .available-task-card .submission-form textarea,
+.dashboard-page #tasks .available-task-card .submission-form input {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* Tablet and mobile */
+@media (max-width: 900px) {
+  .dashboard-page #tasks .task-grid {
+    column-count: 1;
+    column-gap: 0;
+  }
+
+  .dashboard-page #tasks .task-grid > .available-task-card {
+    margin-bottom: 17px;
+  }
+}
+
+@media (max-width: 550px) {
+  .dashboard-page #tasks .task-grid > .available-task-card {
+    padding: 18px;
+  }
+}
+/* Create Task - Action Buttons Alignment */
+
+.dashboard-page #manage-tasks .user-action-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.dashboard-page #manage-tasks .user-action-buttons button {
+  min-height: 48px;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.dashboard-page #manage-tasks .user-action-buttons .create-teacher-button,
+.dashboard-page #manage-tasks .user-action-buttons .view-user-button {
+  padding: 13px 24px;
+}
+/* Teacher My Created Tasks Filters */
+
+.dashboard-page .teacher-task-filters {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 16px;
+  width: 100%;
+  margin: 20px 0 25px;
+}
+
+.dashboard-page .teacher-task-filters input,
+.dashboard-page .teacher-task-filters select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+@media (max-width: 700px) {
+  .dashboard-page .teacher-task-filters {
+    grid-template-columns: 1fr;
+  }
+}
+/* Teacher Task Search and Filters */
+.dashboard-page .teacher-task-filters {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  margin: 20px 0 25px;
+}
+
+.dashboard-page .teacher-task-filters input,
+.dashboard-page .teacher-task-filters select {
+  width: 100%;
+  height: 48px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0 16px;
+  border: 1px solid #dbe2ea;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #1e293b;
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.dashboard-page .teacher-task-filters input::placeholder {
+  color: #94a3b8;
+}
+
+.dashboard-page .teacher-task-filters input:focus,
+.dashboard-page .teacher-task-filters select:focus {
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.10);
+}
+
+@media (max-width: 700px) {
+  .dashboard-page .teacher-task-filters {
+    grid-template-columns: 1fr;
+  }
+}
