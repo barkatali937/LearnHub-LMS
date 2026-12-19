@@ -1,6 +1,8 @@
 
 import Submission from "../models/Submission.js";
 import Task from "../models/Task.js";
+import Notification from "../models/Notification.js";
+import User from "../models/User.js";
 import mongoose from "mongoose";
 
 // Submit or Resubmit Task
@@ -39,7 +41,8 @@ export const createSubmission = async (req, res) => {
       status: "pending",
       marks: null,
       feedback: "",
-      file: req.file ? req.file.filename : "",
+      file: req.file ? req.file.filename : existingSubmission?.file || "",
+      submittedAt: new Date(),
     };
 
     let submission;
@@ -55,13 +58,61 @@ export const createSubmission = async (req, res) => {
       });
     }
 
+    const isResubmission = Boolean(existingSubmission);
+    const notificationTitle = isResubmission
+      ? "Task Resubmitted"
+      : "New Task Submission";
+
+    const notificationMessage = `${req.user.name || "A student"} ${
+      isResubmission ? "resubmitted" : "submitted"
+    } the task "${task.title}".`;
+
+    // Notify task teacher
+    try {
+      await Notification.create({
+        recipient: task.teacher,
+        title: notificationTitle,
+        message: notificationMessage,
+      });
+    } catch (notificationError) {
+      console.error(
+        "Teacher submission notification error:",
+        notificationError.message
+      );
+    }
+
+    // Notify active admins
+    try {
+      const admins = await User.find({
+        role: "admin",
+        isActive: { $ne: false },
+      }).select("_id");
+
+      if (admins.length > 0) {
+        await Notification.insertMany(
+          admins.map((admin) => ({
+            recipient: admin._id,
+            title: notificationTitle,
+            message: notificationMessage,
+          }))
+        );
+      }
+    } catch (notificationError) {
+      console.error(
+        "Admin submission notification error:",
+        notificationError.message
+      );
+    }
+
     return res.status(201).json({
-      message: existingSubmission
+      message: isResubmission
         ? "Task resubmitted successfully."
         : "Task submitted successfully.",
       submission,
     });
   } catch (error) {
+    console.error("Create submission error:", error.message);
+
     return res.status(500).json({
       message: "Failed to submit task.",
       error: error.message,
@@ -75,12 +126,10 @@ export const getSubmissions = async (req, res) => {
     let submissionFilter = {};
 
     if (req.user.role === "student") {
-      // Students can only see their own submissions
       submissionFilter.student = req.user.id;
     }
 
     if (req.user.role === "teacher") {
-      // Teachers can only see submissions for their own tasks
       const tasks = await Task.find({
         teacher: req.user.id,
       }).select("_id");
@@ -90,12 +139,10 @@ export const getSubmissions = async (req, res) => {
       submissionFilter.task = { $in: taskIds };
     }
 
-    // Admin can see all submissions
-
     const submissions = await Submission.find(submissionFilter)
       .populate("student", "name email")
       .populate("task", "title level deadline")
-      .sort({ createdAt: -1 });
+      .sort({ submittedAt: -1, createdAt: -1 });
 
     return res.status(200).json({
       count: submissions.length,
@@ -140,7 +187,8 @@ export const reviewSubmission = async (req, res) => {
       });
     }
 
-    const submission = await Submission.findById(id).populate("task");
+    const submission = await Submission.findById(id)
+      .populate("task");
 
     if (!submission) {
       return res.status(404).json({
@@ -163,11 +211,27 @@ export const reviewSubmission = async (req, res) => {
 
     await submission.save();
 
+    // Notify student
+    try {
+      await Notification.create({
+        recipient: submission.student,
+        title: "Submission Reviewed",
+        message: `Your submission for "${submission.task.title}" has been reviewed. Marks: ${submission.marks}/100.`,
+      });
+    } catch (notificationError) {
+      console.error(
+        "Student review notification error:",
+        notificationError.message
+      );
+    }
+
     return res.status(200).json({
       message: "Submission reviewed successfully.",
       submission,
     });
   } catch (error) {
+    console.error("Review submission error:", error.message);
+
     return res.status(500).json({
       message: "Failed to review submission.",
       error: error.message,

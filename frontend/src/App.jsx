@@ -6,7 +6,7 @@ import Dashboard from "./pages/Dashboard.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import Register from "./pages/Register.jsx";
 import Profile from "./pages/Profile.jsx";
-
+import { ToastProvider } from "./context/ToastContext.jsx";
 
 function Home() {
   const [apiStatus, setApiStatus] = useState("Checking backend...");
@@ -172,36 +172,39 @@ function Home() {
 
 function App() {
   return (
-    <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Register />} />
+    <ToastProvider>
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
 
-      <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
-        <Route path="/admin" element={<Dashboard role="admin" />} />
-      </Route>
+        <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
+          <Route path="/admin" element={<Dashboard role="admin" />} />
+        </Route>
 
-      <Route element={<ProtectedRoute allowedRoles={["teacher"]} />}>
-        <Route path="/teacher" element={<Dashboard role="teacher" />} />
-      </Route>
+        <Route element={<ProtectedRoute allowedRoles={["teacher"]} />}>
+          <Route path="/teacher" element={<Dashboard role="teacher" />} />
+        </Route>
 
-      <Route element={<ProtectedRoute allowedRoles={["student"]} />}>
-        <Route path="/student" element={<Dashboard role="student" />} />
-      </Route>
+        <Route element={<ProtectedRoute allowedRoles={["student"]} />}>
+          <Route path="/student" element={<Dashboard role="student" />} />
+        </Route>
 
-      <Route
-        element={
-          <ProtectedRoute
-            allowedRoles={["admin", "teacher", "student"]}
-          />
-        }
-      >
-        <Route path="/profile" element={<Profile />} />
-      </Route>
+        <Route
+          element={
+            <ProtectedRoute
+              allowedRoles={["admin", "teacher", "student"]}
+            />
+          }
+        >
+          <Route path="/profile" element={<Profile />} />
+        </Route>
 
-      <Route path="*" element={<h1>404 - Page Not Found</h1>} />
-    </Routes>
+        <Route path="*" element={<h1>404 - Page Not Found</h1>} />
+      </Routes>
+    </ToastProvider>
   );
 }
 
 export default App;
+

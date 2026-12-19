@@ -2,6 +2,8 @@
 import mongoose from "mongoose";
 import Task from "../models/Task.js";
 import Domain from "../models/Domain.js";
+import User from "../models/User.js";
+import Notification from "../models/Notification.js";
 
 // Create Task
 export const createTask = async (req, res) => {
@@ -52,6 +54,32 @@ export const createTask = async (req, res) => {
       teacher: req.user.id,
       deadline: taskDeadline,
     });
+
+    // Notify active students and admins
+    try {
+      const recipients = await User.find({
+        role: { $in: ["student", "admin"] },
+        isActive: { $ne: false },
+      }).select("_id role");
+
+      if (recipients.length > 0) {
+        const notifications = recipients.map((recipient) => ({
+          recipient: recipient._id,
+          title:
+            recipient.role === "admin"
+              ? "New Task Created"
+              : "New Task Available",
+          message:
+            recipient.role === "admin"
+              ? `Teacher created a new task "${task.title}".`
+              : `A new task "${task.title}" has been created. Check your dashboard for details.`,
+        }));
+
+        await Notification.insertMany(notifications);
+      }
+    } catch (notificationError) {
+      console.error("Task notification error:", notificationError.message);
+    }
 
     return res.status(201).json({
       message: "Task created successfully.",
@@ -202,6 +230,31 @@ export const deleteTask = async (req, res) => {
     }
 
     await Task.findByIdAndDelete(id);
+
+    // Notify active admins when a teacher deletes a task
+    if (req.user.role === "teacher") {
+      try {
+        const admins = await User.find({
+          role: "admin",
+          isActive: { $ne: false },
+        }).select("_id");
+
+        if (admins.length > 0) {
+          await Notification.insertMany(
+            admins.map((admin) => ({
+              recipient: admin._id,
+              title: "Task Deleted",
+              message: `Teacher deleted the task "${task.title}".`,
+            }))
+          );
+        }
+      } catch (notificationError) {
+        console.error(
+          "Admin task deletion notification error:",
+          notificationError.message
+        );
+      }
+    }
 
     return res.status(200).json({
       message: "Task deleted successfully.",

@@ -1,10 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useToast } from "../context/ToastContext.jsx";
 
 function Dashboard({ role }) {
   const { user, token, logout } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
+  const seenNotificationIds = useRef(new Set());
+  const hasInitializedNotifications = useRef(false);
+  const [notifications, setNotifications] = useState([]);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notificationActionId, setNotificationActionId] = useState(null);
+  const [notificationError, setNotificationError] = useState("");
 
   const [tasks, setTasks] = useState([]);
   const [domains, setDomains] = useState([]);
@@ -513,6 +522,168 @@ const teacherTasks = tasks.filter((task) => {
     }
   };
 
+
+  // =========================================
+  // DATABASE NOTIFICATIONS - ALL USER ROLES
+  // =========================================
+  const fetchNotifications = async (showNewToasts = true) => {
+    if (!token) return;
+
+    try {
+      setNotificationsLoading(true);
+      const response = await fetch("http://localhost:5000/api/notifications", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to load notifications.");
+      }
+
+      const notificationList = result.notifications || [];
+      setNotifications(notificationList);
+
+      // Load existing history silently on the first request after login.
+      if (!hasInitializedNotifications.current) {
+        seenNotificationIds.current = new Set(
+          notificationList.map((item) => String(item._id))
+        );
+        hasInitializedNotifications.current = true;
+        return;
+      }
+
+      if (showNewToasts) {
+        const newNotifications = notificationList
+          .filter((item) => {
+            const id = String(item._id);
+            if (seenNotificationIds.current.has(id)) return false;
+            seenNotificationIds.current.add(id);
+            return true;
+          })
+          .reverse();
+
+        newNotifications.forEach((notification) => {
+          const title = notification.title || "New Notification";
+          const message = notification.message || "";
+          const target = getNotificationTarget(notification);
+          showToast(
+            message ? `${title}: ${message}` : title,
+            "info",
+            {
+              label: "View",
+              onClick: () => openNotificationTarget(target),
+            }
+          );
+        });
+      } else {
+        notificationList.forEach((item) =>
+          seenNotificationIds.current.add(String(item._id))
+        );
+      }
+    } catch (err) {
+      console.error("Notification polling error:", err);
+      setNotificationError(err.message || "Unable to load notifications.");
+    } finally {
+      setNotificationsLoading(false);
+    }
+  };
+
+  const getNotificationTarget = (notification) => {
+    const title = (notification?.title || "").toLowerCase();
+    if (title.includes("submission")) {
+      return role === "student" ? "progress" : "submissions";
+    }
+    if (title.includes("task")) return role === "student" ? "tasks" : "submissions";
+    return role === "student" ? "progress" : "overview";
+  };
+
+  const openNotificationTarget = (target) => {
+    setNotificationsOpen(false);
+    setActiveMenu(target);
+    window.setTimeout(() => {
+      document.getElementById(target)?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 100);
+  };
+
+  const markNotificationRead = async (notificationId) => {
+    if (!notificationId) return;
+    setNotificationActionId(notificationId);
+    setNotificationError("");
+
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/notifications/${notificationId}/read`,
+        {
+          method: "PUT",
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to mark notification as read.");
+      }
+
+      setNotifications((previous) =>
+        previous.map((item) =>
+          item._id === notificationId ? { ...item, isRead: true } : item
+        )
+      );
+    } catch (err) {
+      setNotificationError(err.message || "Unable to update notification.");
+    } finally {
+      setNotificationActionId(null);
+    }
+  };
+
+  const markAllNotificationsRead = async () => {
+    setNotificationActionId("all");
+    setNotificationError("");
+
+    try {
+      const response = await fetch("http://localhost:5000/api/notifications/read-all", {
+        method: "PUT",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to mark all notifications as read.");
+      }
+
+      setNotifications((previous) =>
+        previous.map((item) => ({ ...item, isRead: true }))
+      );
+    } catch (err) {
+      setNotificationError(err.message || "Unable to update notifications.");
+    } finally {
+      setNotificationActionId(null);
+    }
+  };
+
+  useEffect(() => {
+    if (!token) {
+      seenNotificationIds.current = new Set();
+      hasInitializedNotifications.current = false;
+      setNotifications([]);
+      return;
+    }
+
+    let isMounted = true;
+    const load = async () => {
+      if (isMounted) await fetchNotifications(true);
+    };
+
+    load();
+    const notificationInterval = window.setInterval(load, 10000);
+
+    return () => {
+      isMounted = false;
+      window.clearInterval(notificationInterval);
+    };
+  }, [token, role, showToast]);
+
   useEffect(() => {
     if (role !== "student" || !token) return;
 
@@ -967,8 +1138,140 @@ const teacherTasks = tasks.filter((task) => {
               <h2>{data.title}</h2>
             </div>
 
-            <button
-              className="topbar-profile"
+            <div className="topbar-actions">
+              <div className="notification-wrapper">
+                <button
+                  type="button"
+                  className={`notification-bell-button ${notificationsOpen ? "active" : ""}`}
+                  onClick={() => {
+                    setNotificationsOpen((previous) => !previous);
+                    setNotificationError("");
+                  }}
+                  aria-label="Open notifications"
+                  aria-expanded={notificationsOpen}
+                >
+                  <span className="notification-bell-icon">🔔</span>
+                  {notifications.some((item) => !item.isRead) && (
+                    <span className="notification-unread-count">
+                      {notifications.filter((item) => !item.isRead).length > 99
+                        ? "99+"
+                        : notifications.filter((item) => !item.isRead).length}
+                    </span>
+                  )}
+                </button>
+
+                {notificationsOpen && (
+                  <>
+                    <button
+                      type="button"
+                      className="notification-dismiss-layer"
+                      aria-label="Close notifications"
+                      onClick={() => setNotificationsOpen(false)}
+                    />
+                    <div className="notification-panel">
+                      <div className="notification-panel-header">
+                        <div>
+                          <h3>Notifications</h3>
+                          <p>{notifications.filter((item) => !item.isRead).length} unread</p>
+                        </div>
+                        <button
+                          type="button"
+                          className="notification-panel-close"
+                          onClick={() => setNotificationsOpen(false)}
+                          aria-label="Close"
+                        >
+                          ×
+                        </button>
+                      </div>
+
+                      {notificationError && (
+                        <p className="notification-panel-error">{notificationError}</p>
+                      )}
+
+                      {notifications.some((item) => !item.isRead) && (
+                        <div className="notification-panel-toolbar">
+                          <button
+                            type="button"
+                            onClick={markAllNotificationsRead}
+                            disabled={notificationActionId === "all"}
+                          >
+                            {notificationActionId === "all" ? "Updating..." : "Mark all as read"}
+                          </button>
+                        </div>
+                      )}
+
+                      <div className="notification-list">
+                        {notificationsLoading && notifications.length === 0 ? (
+                          <p className="notification-empty">Loading notifications...</p>
+                        ) : notifications.length === 0 ? (
+                          <div className="notification-empty">
+                            <span>♢</span>
+                            <strong>No notifications yet</strong>
+                            <p>New updates will appear here.</p>
+                          </div>
+                        ) : (
+                          notifications.map((notification) => {
+                            const target = getNotificationTarget(notification);
+                            return (
+                              <article
+                                className={`notification-item ${notification.isRead ? "read" : "unread"}`}
+                                key={notification._id}
+                              >
+                                <span className="notification-item-dot" />
+                                <div className="notification-item-content">
+                                  <div className="notification-item-title-row">
+                                    <strong>{notification.title}</strong>
+                                    <small>
+                                      {notification.createdAt
+                                        ? new Date(notification.createdAt).toLocaleString("en-IN", {
+                                            day: "numeric",
+                                            month: "short",
+                                            hour: "numeric",
+                                            minute: "2-digit",
+                                          })
+                                        : ""}
+                                    </small>
+                                  </div>
+                                  <p>{notification.message}</p>
+                                  <div className="notification-item-actions">
+                                    <button
+                                      type="button"
+                                      className="notification-view-button"
+                                      onClick={async () => {
+                                        if (!notification.isRead) {
+                                          await markNotificationRead(notification._id);
+                                        }
+                                        openNotificationTarget(target);
+                                      }}
+                                    >
+                                      View
+                                    </button>
+                                    {!notification.isRead && (
+                                      <button
+                                        type="button"
+                                        className="notification-read-button"
+                                        onClick={() => markNotificationRead(notification._id)}
+                                        disabled={notificationActionId === notification._id}
+                                      >
+                                        {notificationActionId === notification._id
+                                          ? "Saving..."
+                                          : "Mark as read"}
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              </article>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <button
+                className="topbar-profile"
               onClick={() => navigate("/profile")}
             >
               <div className="topbar-avatar">
@@ -985,8 +1288,9 @@ const teacherTasks = tasks.filter((task) => {
                 <strong>{user?.name || "User"}</strong>
                 <small>{role}</small>
               </div>
-              <span className="topbar-chevron">⌄</span>
-            </button>
+                <span className="topbar-chevron">⌄</span>
+              </button>
+            </div>
           </header>
 
           <div className="dashboard-content">
@@ -2053,7 +2357,7 @@ const teacherTasks = tasks.filter((task) => {
                               </div>
 
                               <span className="submission-date">
-                                {formatDate(submission.createdAt)}
+                                {formatDate(submission.submittedAt || submission.createdAt)}
                               </span>
                             </div>
 

@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 
 const submissionSchema = new mongoose.Schema(
@@ -31,6 +32,10 @@ const submissionSchema = new mongoose.Schema(
       type: String,
       enum: ["pending", "reviewed"],
       default: "pending",
+    },
+    submittedAt: {
+      type: Date,
+      default: Date.now,
     },
   },
   {

@@ -1,5 +1,6 @@
 
 import User from "../models/User.js";
+import Notification from "../models/Notification.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
@@ -41,6 +42,29 @@ export const registerUser = async (req, res) => {
       password: hashedPassword,
       role: "student",
     });
+
+    // Notify all active admins
+    try {
+      const admins = await User.find({
+        role: "admin",
+        isActive: { $ne: false },
+      }).select("_id");
+
+      if (admins.length > 0) {
+        await Notification.insertMany(
+          admins.map((admin) => ({
+            recipient: admin._id,
+            title: "New Student Registered",
+            message: `${user.name} has registered as a new student.`,
+          }))
+        );
+      }
+    } catch (notificationError) {
+      console.error(
+        "Admin registration notification error:",
+        notificationError.message
+      );
+    }
 
     const token = jwt.sign(
       { id: user._id, role: user.role },
