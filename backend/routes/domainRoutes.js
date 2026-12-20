@@ -1,5 +1,6 @@
 
 import express from "express";
+
 import {
   createDomain,
   getAllDomains,
@@ -14,26 +15,26 @@ import {
 
 const router = express.Router();
 
-// Get all domains - logged-in users
+// All logged-in users can view domains.
 router.get("/", protect, getAllDomains);
 
-// Create domain - Admin and Teacher
+// Admin only: Create domain.
 router.post(
   "/",
   protect,
-  authorizeRoles("admin", "teacher"),
+  authorizeRoles("admin"),
   createDomain
 );
 
-// Update domain - Admin and Teacher
+// Admin only: Update domain.
 router.put(
   "/:id",
   protect,
-  authorizeRoles("admin", "teacher"),
+  authorizeRoles("admin"),
   updateDomain
 );
 
-// Delete domain - Admin only
+// Admin only: Delete domain.
 router.delete(
   "/:id",
   protect,

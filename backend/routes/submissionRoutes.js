@@ -5,6 +5,7 @@ import {
   createSubmission,
   getSubmissions,
   reviewSubmission,
+  clearSubmissionHistory,
 } from "../controllers/submissionController.js";
 
 import {
@@ -23,6 +24,15 @@ router.post(
   authorizeRoles("student"),
   upload.single("file"),
   createSubmission
+);
+
+// Student: Clear personal submission history view.
+// Original database records remain intact.
+router.delete(
+  "/history",
+  protect,
+  authorizeRoles("student"),
+  clearSubmissionHistory
 );
 
 // Student/Teacher/Admin: Get permitted submissions

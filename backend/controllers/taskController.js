@@ -4,6 +4,7 @@ import Task from "../models/Task.js";
 import Domain from "../models/Domain.js";
 import User from "../models/User.js";
 import Notification from "../models/Notification.js";
+import Submission from "../models/Submission.js";
 
 // Create Task
 export const createTask = async (req, res) => {
@@ -229,9 +230,31 @@ export const deleteTask = async (req, res) => {
       });
     }
 
+    // Get domain name before deleting the task.
+    const domain = await Domain.findById(task.domain).select("name");
+
+    // Preserve task details in all existing submissions.
+    await Submission.updateMany(
+      { task: task._id },
+      {
+        $set: {
+          taskSnapshot: {
+            title: task.title,
+            description: task.description,
+            domain: domain?.name || "General",
+            level: task.level,
+            deadline: task.deadline,
+            teacher: task.teacher,
+            deletedAt: new Date(),
+          },
+        },
+      }
+    );
+
+    // Delete only the task. Submissions and uploaded files remain.
     await Task.findByIdAndDelete(id);
 
-    // Notify active admins when a teacher deletes a task
+    // Notify active admins when a teacher deletes a task.
     if (req.user.role === "teacher") {
       try {
         const admins = await User.find({
@@ -257,7 +280,7 @@ export const deleteTask = async (req, res) => {
     }
 
     return res.status(200).json({
-      message: "Task deleted successfully.",
+      message: "Task deleted successfully. Submission history has been preserved.",
     });
   } catch (error) {
     console.error("Delete task error:", error.message);

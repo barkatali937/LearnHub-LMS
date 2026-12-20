@@ -1,6 +1,10 @@
+
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import path from "path";
+import { fileURLToPath } from "url";
+
 import connectDB from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
 import { protect } from "./middleware/authMiddleware.js";
@@ -8,20 +12,25 @@ import domainRoutes from "./routes/domainRoutes.js";
 import taskRoutes from "./routes/taskRoutes.js";
 import submissionRoutes from "./routes/submissionRoutes.js";
 import profileRoutes from "./routes/profileRoutes.js";
-import path from "path";
 import notificationRoutes from "./routes/notificationRoutes.js";
 
 dotenv.config();
 
 const app = express();
 
+const currentDir = path.dirname(fileURLToPath(import.meta.url));
+const uploadDirectory = path.resolve(currentDir, "uploads");
+
 app.use(cors({ origin: "http://localhost:5173" }));
 app.use(express.json());
+
+// Serve uploaded files from backend/uploads
+app.use("/uploads", express.static(uploadDirectory));
+
 app.use("/api/auth", authRoutes);
 app.use("/api/domains", domainRoutes);
 app.use("/api/tasks", taskRoutes);
 app.use("/api/submissions", submissionRoutes);
-app.use("/uploads", express.static(path.resolve("uploads")));
 app.use("/api/profile", profileRoutes);
 app.use("/api/notifications", notificationRoutes);
 
@@ -47,7 +56,9 @@ const startServer = async () => {
     if (process.env.MONGODB_URI) {
       await connectDB();
     } else {
-      console.warn("MONGODB_URI is not set. Starting without database connection.");
+      console.warn(
+        "MONGODB_URI is not set. Starting without database connection."
+      );
     }
 
     app.listen(PORT, () => {

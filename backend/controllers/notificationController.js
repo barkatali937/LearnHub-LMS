@@ -90,3 +90,57 @@ export const markAllNotificationsAsRead = async (req, res) => {
     });
   }
 };
+
+// Delete one notification
+export const deleteNotification = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        message: "Invalid notification ID.",
+      });
+    }
+
+    const notification = await Notification.findOneAndDelete({
+      _id: id,
+      recipient: req.user.id,
+    });
+
+    if (!notification) {
+      return res.status(404).json({
+        message: "Notification not found.",
+      });
+    }
+
+    return res.status(200).json({
+      message: "Notification deleted successfully.",
+    });
+  } catch (error) {
+    console.error("Delete notification error:", error.message);
+
+    return res.status(500).json({
+      message: "Failed to delete notification.",
+    });
+  }
+};
+
+// Delete all notifications of logged-in user
+export const deleteAllNotifications = async (req, res) => {
+  try {
+    const result = await Notification.deleteMany({
+      recipient: req.user.id,
+    });
+
+    return res.status(200).json({
+      message: "All notifications deleted successfully.",
+      deletedCount: result.deletedCount,
+    });
+  } catch (error) {
+    console.error("Delete all notifications error:", error.message);
+
+    return res.status(500).json({
+      message: "Failed to delete notifications.",
+    });
+  }
+};

@@ -5939,3 +5939,523 @@ main.profile-page {
     padding: 12px;
   }
 }
+/* ADMIN TASK DETAILS POPUP */
+
+#manage-admin-tasks .admin-task-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.65);
+  backdrop-filter: blur(3px);
+  z-index: 9998;
+}
+
+#manage-admin-tasks .admin-task-details-popup {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+
+  width: calc(100% - 32px);
+  max-width: 520px;
+  max-height: 80vh;
+  overflow-y: auto;
+
+  background: #ffffff;
+  color: #1e293b;
+  padding: 28px;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+  z-index: 9999;
+}
+
+#manage-admin-tasks .admin-task-details-popup p {
+  margin: 14px 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+#manage-admin-tasks .admin-task-details-popup strong {
+  color: #334155;
+}
+
+#manage-admin-tasks .admin-task-details-popup .section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+#manage-admin-tasks .admin-task-details-popup button {
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  #manage-admin-tasks .admin-task-details-popup {
+    padding: 20px;
+    max-height: 85vh;
+  }
+}
+/* ADMIN TASK POPUP OVERLAY */
+
+#manage-admin-tasks .admin-task-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.25) !important;
+  backdrop-filter: none !important;
+  z-index: 9998;
+}
+
+/* POPUP WHITE BACKGROUND */
+
+#manage-admin-tasks .admin-task-details-popup {
+  background: #ffffff !important;
+  color: #1e293b !important;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+  z-index: 9999;
+}
+
+/* Submission Uploaded File */
+.submission-file-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 15px 17px;
+  margin-top: 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.submission-file-info > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  background: #e0eaff;
+  border-radius: 10px;
+  font-size: 20px;
+}
+
+.submission-file-info > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.submission-file-info strong {
+  display: block;
+  color: #1e293b;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 5px;
+}
+
+.submission-file-info p {
+  color: #64748b;
+  font-size: 12px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.submission-file-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 12px;
+}
+
+.submission-file-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+.submission-file-link:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #2563eb;
+}
+
+@media (max-width: 480px) {
+  .submission-file-info {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .submission-file-actions {
+    gap: 7px;
+  }
+
+  .submission-file-link {
+    padding: 8px 11px;
+  }
+}
+.notification-clear-all,
+.notification-delete-button {
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.notification-clear-all:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #2563eb;
+}
+
+.notification-delete-button {
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.notification-delete-button:hover {
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+
+.notification-clear-all:disabled,
+.notification-delete-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+/* ==========================================
+   YOUR RECORDS - SUBMISSION HISTORY
+========================================== */
+
+#records {
+  width: 100%;
+  margin-top: 28px;
+}
+
+/* Section Heading */
+
+#records .section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 0 0 26px !important;
+  padding: 0 0 20px;
+  border-bottom: 1px solid #e8edf5;
+}
+
+#records .section-heading > div {
+  flex: 1;
+  min-width: 0;
+}
+
+#records .section-eyebrow {
+  display: inline-block;
+  margin-bottom: 9px;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.6px;
+}
+
+#records .section-heading h2 {
+  margin: 0 0 8px;
+  color: #172554;
+  font-size: 26px;
+  font-weight: 750;
+  line-height: 1.3;
+}
+
+#records .section-heading p {
+  margin: 0;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* Submission Count */
+
+#records .task-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 9px 15px;
+  background: #eff6ff;
+  border: 1px solid #dbeafe;
+  border-radius: 10px;
+  color: #2563eb;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Submission Cards Grid */
+
+#records .task-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  align-items: stretch;
+}
+
+/* Individual Submission Card */
+
+#records .submission-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 22px;
+  background: #ffffff;
+  border: 1px solid #e7ecf4;
+  border-radius: 16px;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+#records .submission-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+}
+
+/* Card Header */
+
+#records .submission-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+#records .submission-status-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+#records .submission-date {
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Card Title */
+
+#records .submission-card-title {
+  margin-bottom: 16px;
+}
+
+#records .submission-card-title h3 {
+  margin: 0 0 7px;
+  color: #172554;
+  font-size: 18px;
+  font-weight: 750;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+#records .submission-card-title p {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Domain and Deadline */
+
+#records .task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-bottom: 17px;
+}
+
+#records .task-meta span {
+  padding: 7px 10px;
+  background: #f8fafc;
+  border: 1px solid #edf1f6;
+  border-radius: 7px;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Description, Answer and Review */
+
+#records .task-detail-panel {
+  margin-top: 12px;
+  padding: 15px;
+  background: #f8fafc;
+  border: 1px solid #edf1f6;
+  border-radius: 10px;
+}
+
+#records .task-detail-panel h4 {
+  margin: 0 0 9px;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+#records .task-detail-panel p {
+  margin: 0 0 8px;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+#records .task-detail-panel p:last-child {
+  margin-bottom: 0;
+}
+
+/* Uploaded File */
+
+#records .submission-file-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 15px;
+  background: #f8fafc;
+  border: 1px solid #e7ecf4;
+  border-radius: 10px;
+  min-width: 0;
+}
+
+#records .submission-file-info > div {
+  flex: 1;
+  min-width: 0;
+}
+
+#records .submission-file-info strong {
+  display: block;
+  margin-bottom: 5px;
+  color: #334155;
+  font-size: 13px;
+}
+
+#records .submission-file-info p {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+#records .submission-file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 12px;
+}
+
+#records .submission-file-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 12px;
+  background: #eff6ff;
+  border: 1px solid #dbeafe;
+  border-radius: 7px;
+  color: #2563eb;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: 0.2s ease;
+}
+
+#records .submission-file-link:hover {
+  background: #dbeafe;
+}
+
+/* Pending Message */
+
+#records .submission-message {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: #fffbeb;
+  border: 1px solid #fef3c7;
+  border-radius: 9px;
+  color: #a16207;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Empty State */
+
+#records .task-empty {
+  padding: 45px 20px;
+  background: #ffffff;
+  border: 1px dashed #cbd5e1;
+  border-radius: 14px;
+  text-align: center;
+}
+
+#records .task-empty h3 {
+  margin: 0 0 8px;
+  color: #334155;
+  font-size: 17px;
+}
+
+#records .task-empty p {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+/* Responsive */
+
+@media (max-width: 900px) {
+  #records .task-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  #records {
+    margin-top: 20px;
+  }
+
+  #records .section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  #records .section-heading h2 {
+    font-size: 22px;
+  }
+
+  #records .submission-card {
+    padding: 16px;
+  }
+
+  #records .submission-card-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  #records .task-meta {
+    flex-direction: column;
+  }
+}

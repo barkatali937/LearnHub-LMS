@@ -27,7 +27,7 @@ export const createSubmission = async (req, res) => {
 
     if (!task) {
       return res.status(404).json({
-        message: "Task not found.",
+        message: "This task is no longer available for submission.",
       });
     }
 
@@ -41,8 +41,14 @@ export const createSubmission = async (req, res) => {
       status: "pending",
       marks: null,
       feedback: "",
-      file: req.file ? req.file.filename : existingSubmission?.file || "",
+      file: req.file
+        ? req.file.filename
+        : existingSubmission?.file || "",
       submittedAt: new Date(),
+
+      // Make the record visible again after resubmission.
+      hiddenFromStudent: false,
+      historyHiddenAt: null,
     };
 
     let submission;
@@ -59,6 +65,7 @@ export const createSubmission = async (req, res) => {
     }
 
     const isResubmission = Boolean(existingSubmission);
+
     const notificationTitle = isResubmission
       ? "Task Resubmitted"
       : "New Task Submission";
@@ -67,7 +74,7 @@ export const createSubmission = async (req, res) => {
       isResubmission ? "resubmitted" : "submitted"
     } the task "${task.title}".`;
 
-    // Notify task teacher
+    // Notify task teacher.
     try {
       await Notification.create({
         recipient: task.teacher,
@@ -81,7 +88,7 @@ export const createSubmission = async (req, res) => {
       );
     }
 
-    // Notify active admins
+    // Notify active admins.
     try {
       const admins = await User.find({
         role: "admin",
@@ -126,7 +133,9 @@ export const getSubmissions = async (req, res) => {
     let submissionFilter = {};
 
     if (req.user.role === "student") {
-      submissionFilter.student = req.user.id;
+      submissionFilter = {
+        student: req.user.id,
+      };
     }
 
     if (req.user.role === "teacher") {
@@ -136,12 +145,26 @@ export const getSubmissions = async (req, res) => {
 
       const taskIds = tasks.map((task) => task._id);
 
-      submissionFilter.task = { $in: taskIds };
+      submissionFilter = {
+        $or: [
+          { task: { $in: taskIds } },
+          { "taskSnapshot.teacher": req.user.id },
+        ],
+      };
     }
 
+    // Admin receives all submissions, including hidden records.
     const submissions = await Submission.find(submissionFilter)
       .populate("student", "name email")
-      .populate("task", "title level deadline")
+      .populate({
+        path: "task",
+        select: "title description level deadline domain teacher",
+        populate: [
+          { path: "teacher", select: "name email" },
+          { path: "domain", select: "name" },
+        ],
+      })
+      .populate("taskSnapshot.teacher", "name email")
       .sort({ submittedAt: -1, createdAt: -1 });
 
     return res.status(200).json({
@@ -149,9 +172,42 @@ export const getSubmissions = async (req, res) => {
       submissions,
     });
   } catch (error) {
+    console.error("Get submissions error:", error.message);
+
     return res.status(500).json({
       message: "Failed to fetch submissions.",
       error: error.message,
+    });
+  }
+};
+
+// Clear Student's Submission History
+// This only hides records from the student's view.
+// It does NOT delete submissions, files, marks or feedback.
+export const clearSubmissionHistory = async (req, res) => {
+  try {
+    const result = await Submission.updateMany(
+      {
+        student: req.user.id,
+        hiddenFromStudent: { $ne: true },
+      },
+      {
+        $set: {
+          hiddenFromStudent: true,
+          historyHiddenAt: new Date(),
+        },
+      }
+    );
+
+    return res.status(200).json({
+      message: "Submission history cleared from your view.",
+      hiddenCount: result.modifiedCount,
+    });
+  } catch (error) {
+    console.error("Clear submission history error:", error.message);
+
+    return res.status(500).json({
+      message: "Failed to clear submission history.",
     });
   }
 };
@@ -188,7 +244,15 @@ export const reviewSubmission = async (req, res) => {
     }
 
     const submission = await Submission.findById(id)
-      .populate("task");
+      .populate({
+        path: "task",
+        select: "title teacher",
+        populate: {
+          path: "teacher",
+          select: "name email",
+        },
+      })
+      .populate("taskSnapshot.teacher", "name email");
 
     if (!submission) {
       return res.status(404).json({
@@ -196,14 +260,25 @@ export const reviewSubmission = async (req, res) => {
       });
     }
 
+    const taskTeacherId =
+      submission.task?.teacher?._id?.toString() ||
+      submission.task?.teacher?.toString() ||
+      submission.taskSnapshot?.teacher?._id?.toString() ||
+      submission.taskSnapshot?.teacher?.toString();
+
     if (
       req.user.role === "teacher" &&
-      submission.task.teacher.toString() !== req.user.id
+      taskTeacherId !== req.user.id
     ) {
       return res.status(403).json({
         message: "You can only review submissions for your own tasks.",
       });
     }
+
+    const taskTitle =
+      submission.task?.title ||
+      submission.taskSnapshot?.title ||
+      "Deleted Task";
 
     submission.marks = Number(marks);
     submission.feedback = feedback.trim();
@@ -211,12 +286,12 @@ export const reviewSubmission = async (req, res) => {
 
     await submission.save();
 
-    // Notify student
+    // Notify student.
     try {
       await Notification.create({
         recipient: submission.student,
         title: "Submission Reviewed",
-        message: `Your submission for "${submission.task.title}" has been reviewed. Marks: ${submission.marks}/100.`,
+        message: `Your submission for "${taskTitle}" has been reviewed. Marks: ${submission.marks}/100.`,
       });
     } catch (notificationError) {
       console.error(

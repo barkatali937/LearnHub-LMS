@@ -1,3 +1,5 @@
+
+import mongoose from "mongoose";
 import Task from "../models/Task.js";
 import Domain from "../models/Domain.js";
 
@@ -6,7 +8,12 @@ export const createDomain = async (req, res) => {
   try {
     const { name, description } = req.body;
 
-    if (!name || !description) {
+    if (
+      typeof name !== "string" ||
+      !name.trim() ||
+      typeof description !== "string" ||
+      !description.trim()
+    ) {
       return res.status(400).json({
         message: "Please provide domain name and description.",
       });
@@ -62,7 +69,18 @@ export const updateDomain = async (req, res) => {
   try {
     const { name, description } = req.body;
 
-    if (!name || !description) {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        message: "Invalid domain ID.",
+      });
+    }
+
+    if (
+      typeof name !== "string" ||
+      !name.trim() ||
+      typeof description !== "string" ||
+      !description.trim()
+    ) {
       return res.status(400).json({
         message: "Please provide domain name and description.",
       });
@@ -74,7 +92,10 @@ export const updateDomain = async (req, res) => {
         name: name.trim(),
         description: description.trim(),
       },
-      { new: true, runValidators: true }
+      {
+        new: true,
+        runValidators: true,
+      }
     );
 
     if (!domain) {
@@ -102,10 +123,15 @@ export const updateDomain = async (req, res) => {
   }
 };
 
-
 // Delete Domain
 export const deleteDomain = async (req, res) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        message: "Invalid domain ID.",
+      });
+    }
+
     const domain = await Domain.findById(req.params.id);
 
     if (!domain) {
@@ -114,18 +140,19 @@ export const deleteDomain = async (req, res) => {
       });
     }
 
-    // Check whether tasks are linked to this domain
+    // Do not delete domains linked to existing tasks.
     const existingTasks = await Task.exists({
       domain: domain._id,
     });
 
     if (existingTasks) {
       return res.status(400).json({
-        message: "Cannot delete domain because tasks are linked to it.",
+        message:
+          "Cannot delete this domain because tasks are linked to it. Please manage those tasks first.",
       });
     }
 
-    await Domain.findByIdAndDelete(req.params.id);
+    await Domain.findByIdAndDelete(domain._id);
 
     return res.status(200).json({
       message: "Domain deleted successfully.",

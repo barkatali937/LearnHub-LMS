@@ -1,10 +1,20 @@
+
 import multer from "multer";
 import path from "path";
 import crypto from "crypto";
+import fs from "fs";
+import { fileURLToPath } from "url";
+
+const currentDir = path.dirname(fileURLToPath(import.meta.url));
+
+const uploadDirectory = path.resolve(currentDir, "../uploads");
+
+// Create uploads folder automatically if it does not exist.
+fs.mkdirSync(uploadDirectory, { recursive: true });
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    cb(null, "uploads/");
+    cb(null, uploadDirectory);
   },
 
   filename: (req, file, cb) => {
@@ -45,7 +55,7 @@ const upload = multer({
   storage,
   fileFilter,
   limits: {
-    fileSize: 10 * 1024 * 1024, // 10 MB
+    fileSize: 10 * 1024 * 1024,
   },
 });
 
