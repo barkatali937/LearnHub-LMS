@@ -2,11 +2,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useToast } from "../context/ToastContext.jsx";
 
 const API = "http://localhost:5000";
 
 function Profile() {
   const { user, token, login } = useAuth();
+  const { showToast } = useToast();
 
   const [profile, setProfile] = useState(null);
   const [name, setName] = useState("");
@@ -14,8 +16,6 @@ function Profile() {
   const [preview, setPreview] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
@@ -35,7 +35,7 @@ function Profile() {
       setName(data.user.name);
       setPreview(data.user.profileImage || "");
     } catch (err) {
-      setError(err.message || "Unable to load profile.");
+      showToast(err.message || "Unable to load profile.", "error");
     } finally {
       setLoading(false);
     }
@@ -50,26 +50,29 @@ function Profile() {
     if (!file) return;
 
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setError("Only JPG, PNG and WEBP images are allowed.");
+      showToast("Only JPG, PNG and WEBP images are allowed.", "warning");
+      e.target.value = "";
       return;
     }
 
     if (file.size > 2 * 1024 * 1024) {
-      setError("Image must be smaller than 2 MB.");
+      showToast("Image must be smaller than 2 MB.", "warning");
+      e.target.value = "";
       return;
+    }
+
+    if (preview.startsWith("blob:")) {
+      URL.revokeObjectURL(preview);
     }
 
     setImage(file);
     setPreview(URL.createObjectURL(file));
-    setError("");
-    setMessage("");
   };
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
+
     setSaving(true);
-    setError("");
-    setMessage("");
 
     try {
       const response = await fetch(`${API}/api/profile`, {
@@ -82,6 +85,7 @@ function Profile() {
       });
 
       const data = await response.json();
+
       if (!response.ok) throw new Error(data.message);
 
       let updatedUser = { ...user, ...data.user };
@@ -90,14 +94,20 @@ function Profile() {
         const formData = new FormData();
         formData.append("profileImage", image);
 
-        const imageResponse = await fetch(`${API}/api/profile/upload-image`, {
-          method: "PUT",
-          headers,
-          body: formData,
-        });
+        const imageResponse = await fetch(
+          `${API}/api/profile/upload-image`,
+          {
+            method: "PUT",
+            headers,
+            body: formData,
+          }
+        );
 
         const imageData = await imageResponse.json();
-        if (!imageResponse.ok) throw new Error(imageData.message);
+
+        if (!imageResponse.ok) {
+          throw new Error(imageData.message);
+        }
 
         updatedUser = { ...updatedUser, ...imageData.user };
         setImage(null);
@@ -106,10 +116,16 @@ function Profile() {
       login(updatedUser, token);
       setProfile(updatedUser);
       setName(updatedUser.name);
+
+      if (preview.startsWith("blob:")) {
+        URL.revokeObjectURL(preview);
+      }
+
       setPreview(updatedUser.profileImage || "");
-      setMessage("Profile updated successfully.");
+
+      showToast("Profile updated successfully.", "success");
     } catch (err) {
-      setError(err.message || "Unable to update profile.");
+      showToast(err.message || "Unable to update profile.", "error");
     } finally {
       setSaving(false);
     }
@@ -117,28 +133,35 @@ function Profile() {
 
   const handleChangePassword = async (e) => {
     e.preventDefault();
-    setError("");
-    setMessage("");
+
     setChangingPassword(true);
 
     try {
-      const response = await fetch(`${API}/api/profile/change-password`, {
-        method: "PUT",
-        headers: {
-          ...headers,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ currentPassword, newPassword }),
-      });
+      const response = await fetch(
+        `${API}/api/profile/change-password`,
+        {
+          method: "PUT",
+          headers: {
+            ...headers,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ currentPassword, newPassword }),
+        }
+      );
 
       const data = await response.json();
+
       if (!response.ok) throw new Error(data.message);
 
       setCurrentPassword("");
       setNewPassword("");
-      setMessage("Password changed. Please log in again.");
+
+      showToast(
+        "Password changed. Please log in again.",
+        "success"
+      );
     } catch (err) {
-      setError(err.message || "Unable to change password.");
+      showToast(err.message || "Unable to change password.", "error");
     } finally {
       setChangingPassword(false);
     }
@@ -156,7 +179,7 @@ function Profile() {
     return (
       <main className="profile-page">
         <div className="profile-loading">
-          <p>{error || "Profile unavailable."}</p>
+          <p>Profile unavailable.</p>
           <Link to="/">Back Home</Link>
         </div>
       </main>
@@ -183,22 +206,12 @@ function Profile() {
             <div>
               <span className="profile-eyebrow">ACCOUNT SETTINGS</span>
               <h1>My Profile</h1>
-              <p>Manage your personal information and account security.</p>
+              <p>
+                Manage your personal information and account security.
+              </p>
             </div>
             <div className="profile-heading-icon">⚙️</div>
           </div>
-
-          {message && (
-            <div className="profile-alert profile-alert-success">
-              <span>✓</span> {message}
-            </div>
-          )}
-
-          {error && (
-            <div className="profile-alert profile-alert-error">
-              <span>!</span> {error}
-            </div>
-          )}
 
           <div className="profile-summary-card">
             <div className="profile-summary-avatar">
@@ -212,12 +225,16 @@ function Profile() {
                   alt="Profile"
                 />
               ) : (
-                <span>{profile.name?.charAt(0)?.toUpperCase() || "U"}</span>
+                <span>
+                  {profile.name?.charAt(0)?.toUpperCase() || "U"}
+                </span>
               )}
             </div>
 
             <div className="profile-summary-info">
-              <span className="profile-summary-label">YOUR ACCOUNT</span>
+              <span className="profile-summary-label">
+                YOUR ACCOUNT
+              </span>
               <h2>{profile.name}</h2>
               <p>{profile.email}</p>
               <span className="profile-role-badge">
@@ -252,7 +269,9 @@ function Profile() {
                       alt="Profile"
                     />
                   ) : (
-                    <span>{profile.name?.charAt(0)?.toUpperCase() || "U"}</span>
+                    <span>
+                      {profile.name?.charAt(0)?.toUpperCase() || "U"}
+                    </span>
                   )}
                 </div>
 
@@ -321,7 +340,9 @@ function Profile() {
               onSubmit={handleChangePassword}
             >
               <div className="profile-card-heading">
-                <div className="profile-card-icon password-icon">🔒</div>
+                <div className="profile-card-icon password-icon">
+                  🔒
+                </div>
                 <div>
                   <h2>Change Password</h2>
                   <p>Keep your account secure.</p>
@@ -371,7 +392,9 @@ function Profile() {
                 className="profile-password-button"
                 disabled={changingPassword}
               >
-                {changingPassword ? "Updating..." : "Update Password →"}
+                {changingPassword
+                  ? "Updating..."
+                  : "Update Password →"}
               </button>
             </form>
 

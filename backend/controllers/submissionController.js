@@ -286,19 +286,37 @@ export const reviewSubmission = async (req, res) => {
 
     await submission.save();
 
-    // Notify student.
-    try {
-      await Notification.create({
-        recipient: submission.student,
-        title: "Submission Reviewed",
+    // Create or update the review notification for this submission.
+try {
+  await Notification.findOneAndUpdate(
+    {
+      recipient: submission.student,
+      relatedSubmission: submission._id,
+      title: "Submission Reviewed",
+    },
+    {
+      $set: {
         message: `Your submission for "${taskTitle}" has been reviewed. Marks: ${submission.marks}/100.`,
-      });
-    } catch (notificationError) {
-      console.error(
-        "Student review notification error:",
-        notificationError.message
-      );
+        isRead: false,
+      },
+      $setOnInsert: {
+        recipient: submission.student,
+        relatedSubmission: submission._id,
+        title: "Submission Reviewed",
+      },
+    },
+    {
+      upsert: true,
+      new: true,
+      runValidators: true,
     }
+  );
+} catch (notificationError) {
+  console.error(
+    "Student review notification error:",
+    notificationError.message
+  );
+}
 
     return res.status(200).json({
       message: "Submission reviewed successfully.",

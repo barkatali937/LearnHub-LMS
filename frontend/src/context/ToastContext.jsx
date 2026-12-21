@@ -1,3 +1,4 @@
+
 import { createContext, useCallback, useContext, useState } from "react";
 
 const ToastContext = createContext(null);
@@ -6,29 +7,35 @@ export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
 
   const removeToast = useCallback((id) => {
-    setToasts((previous) => previous.filter((toast) => toast.id !== id));
+    setToasts((previous) =>
+      previous.filter((toast) => toast.id !== id)
+    );
   }, []);
 
   const showToast = useCallback((message, type = "info", action = null) => {
     const id = `${Date.now()}-${Math.random()}`;
 
-    setToasts((previous) => [...previous, { id, message, type, action }]);
+    setToasts((previous) =>
+      [...previous, { id, message, type, action }].slice(-4)
+    );
 
     window.setTimeout(() => {
-      setToasts((previous) => previous.filter((toast) => toast.id !== id));
-    }, 5000);
+      setToasts((previous) =>
+        previous.filter((toast) => toast.id !== id)
+      );
+    }, 3500);
   }, []);
 
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
 
-      <div className="toast-container">
+      <div className="toast-container" aria-live="polite">
         {toasts.map((toast) => (
           <div
             key={toast.id}
             className={`toast-message toast-${toast.type}`}
-            role="status"
+            role={toast.type === "error" ? "alert" : "status"}
           >
             <span className="toast-icon">
               {toast.type === "success" && "✓"}

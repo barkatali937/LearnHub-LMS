@@ -16,6 +16,11 @@ const notificationSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    relatedSubmission: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Submission",
+      default: null,
+    },
     isRead: {
       type: Boolean,
       default: false,

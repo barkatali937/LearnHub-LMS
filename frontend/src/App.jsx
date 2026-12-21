@@ -7,6 +7,7 @@ import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import Register from "./pages/Register.jsx";
 import Profile from "./pages/Profile.jsx";
 import { ToastProvider } from "./context/ToastContext.jsx";
+import { ThemeProvider } from "./context/ThemeContext.jsx";
 
 function Home() {
   const [apiStatus, setApiStatus] = useState("Checking backend...");
@@ -21,7 +22,9 @@ function Home() {
   return (
     <main className="home-page">
       <nav className="home-navbar">
-        <Link to="/" className="home-brand">LearnHub<span>.</span></Link>
+        <Link to="/" className="home-brand">
+          LearnHub<span>.</span>
+        </Link>
 
         <div className="home-nav-links">
           <a href="#home">Home</a>
@@ -31,7 +34,9 @@ function Home() {
 
         <div className="home-nav-actions">
           <Link to="/login" className="home-login">Sign In</Link>
-          <Link to="/register" className="home-nav-cta">Get Started <span>→</span></Link>
+          <Link to="/register" className="home-nav-cta">
+            Get Started <span>→</span>
+          </Link>
         </div>
       </nav>
 
@@ -85,7 +90,11 @@ function Home() {
 
             <div className="preview-banner">
               <span>YOUR JOURNEY STARTS HERE</span>
-              <h2>Build your skills.<br />Shape your future.</h2>
+              <h2>
+                Build your skills.
+                <br />
+                Shape your future.
+              </h2>
               <div className="banner-decoration">✦</div>
             </div>
 
@@ -140,69 +149,76 @@ function Home() {
             <span className="role-number">01</span>
             <div className="role-icon student-role">🎓</div>
             <h3>Student</h3>
-            <p>Access learning tasks, submit your work and monitor your progress.</p>
+            <p>
+              Access learning tasks, submit your work and monitor your progress.
+            </p>
           </article>
 
           <article className="home-role-card">
             <span className="role-number">02</span>
             <div className="role-icon teacher-role">👨‍🏫</div>
             <h3>Teacher</h3>
-            <p>Create tasks, review submissions and guide students throughout learning.</p>
+            <p>
+              Create tasks, review submissions and guide students throughout learning.
+            </p>
           </article>
 
           <article className="home-role-card">
             <span className="role-number">03</span>
             <div className="role-icon admin-role">⚙️</div>
             <h3>Admin</h3>
-            <p>Manage users, domains and the learning activities of your institute.</p>
+            <p>
+              Manage users, domains and the learning activities of your institute.
+            </p>
           </article>
         </div>
       </section>
 
       <footer className="home-footer" id="about">
-        <Link to="/" className="home-brand">LearnHub<span>.</span></Link>
+        <Link to="/" className="home-brand">
+          LearnHub<span>.</span>
+        </Link>
         <p>Learning made organized and accessible.</p>
       </footer>
     </main>
   );
 }
 
-
-
-
 function App() {
   return (
-    <ToastProvider>
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
+    <ThemeProvider>
+      <ToastProvider>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
 
-        <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
-          <Route path="/admin" element={<Dashboard role="admin" />} />
-        </Route>
+          <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
+            <Route path="/admin" element={<Dashboard role="admin" />} />
+          </Route>
 
-        <Route element={<ProtectedRoute allowedRoles={["teacher"]} />}>
-          <Route path="/teacher" element={<Dashboard role="teacher" />} />
-        </Route>
+          <Route element={<ProtectedRoute allowedRoles={["teacher"]} />}>
+            <Route path="/teacher" element={<Dashboard role="teacher" />} />
+          </Route>
 
-        <Route element={<ProtectedRoute allowedRoles={["student"]} />}>
-          <Route path="/student" element={<Dashboard role="student" />} />
-        </Route>
+          <Route element={<ProtectedRoute allowedRoles={["student"]} />}>
+            <Route path="/student" element={<Dashboard role="student" />} />
+          </Route>
 
-        <Route
-          element={
-            <ProtectedRoute
-              allowedRoles={["admin", "teacher", "student"]}
-            />
-          }
-        >
-          <Route path="/profile" element={<Profile />} />
-        </Route>
+          <Route
+            element={
+              <ProtectedRoute
+                allowedRoles={["admin", "teacher", "student"]}
+              />
+            }
+          >
+            <Route path="/profile" element={<Profile />} />
+          </Route>
 
-        <Route path="*" element={<h1>404 - Page Not Found</h1>} />
-      </Routes>
-    </ToastProvider>
+          <Route path="*" element={<h1>404 - Page Not Found</h1>} />
+        </Routes>
+      </ToastProvider>
+    </ThemeProvider>
   );
 }
 
