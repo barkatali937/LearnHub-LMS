@@ -29,9 +29,7 @@ function Register() {
         "http://localhost:5000/api/auth/register",
         {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name, email, password }),
         }
       );
@@ -55,63 +53,119 @@ function Register() {
   };
 
   return (
-    <main className="auth-page">
-      <div className="auth-card">
-        <Link className="brand" to="/">
+    <main className="auth-layout">
+      <section className="auth-showcase">
+        <Link className="auth-logo" to="/">
           LearnHub<span>.</span>
         </Link>
 
-        <h1>Create Account</h1>
-        <p>Join LearnHub and start your learning journey.</p>
+        <div className="showcase-content">
+          <span className="showcase-tag">START SOMETHING NEW</span>
 
-        <form onSubmit={handleSubmit}>
-          <label htmlFor="name">Full Name</label>
-          <input
-            id="name"
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Enter your full name"
-            required
-          />
+          <h1>
+            Build skills.
+            <br />
+            Create your <span>future.</span>
+          </h1>
 
-          <label htmlFor="email">Email Address</label>
-          <input
-            id="email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Enter your email"
-            required
-          />
+          <p>
+            Join your learning space, explore new subjects,
+            complete practical tasks and keep track of your progress.
+          </p>
 
-          <label htmlFor="password">Password</label>
-          <input
-            id="password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Minimum 8 characters"
-            minLength={8}
-            required
-          />
+          <div className="showcase-divider" />
 
-          {error && <p className="auth-error">{error}</p>}
-          {success && <p className="auth-success">{success}</p>}
+          <div className="showcase-footer">
+            <span>02</span>
+            <div>
+              <strong>Your next chapter.</strong>
+              <small>Start learning and move forward every day.</small>
+            </div>
+          </div>
+        </div>
 
-          <button type="submit" disabled={loading}>
-            {loading ? "Creating Account..." : "Create Account"}
-          </button>
-        </form>
+        <div className="showcase-bottom">
+          <span>LEARNHUB LMS</span>
+          <span>YOUR SPACE TO GROW</span>
+        </div>
+      </section>
 
-        <p className="auth-switch">
-          Already have an account? <Link to="/login">Sign In</Link>
-        </p>
+      <section className="auth-form-side">
+        <div className="auth-form-wrap">
+          <div className="auth-mobile-logo">
+            <Link to="/">LearnHub<span>.</span></Link>
+          </div>
 
-        <Link to="/" className="back-home-link">
-          ← Back to Home
-        </Link>
-      </div>
+          <span className="form-eyebrow">CREATE YOUR ACCOUNT</span>
+          <h2>Get started with LearnHub</h2>
+          <p className="form-description">
+            Fill in your details to create your student account.
+          </p>
+
+          <form className="modern-auth-form" onSubmit={handleSubmit}>
+            <div className="auth-field">
+              <label htmlFor="name">Full name</label>
+              <input
+                id="name"
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Enter your full name"
+                autoComplete="name"
+                required
+              />
+            </div>
+
+            <div className="auth-field">
+              <label htmlFor="email">Email address</label>
+              <input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@example.com"
+                autoComplete="email"
+                required
+              />
+            </div>
+
+            <div className="auth-field">
+              <label htmlFor="password">Password</label>
+              <input
+                id="password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Minimum 8 characters"
+                minLength={8}
+                autoComplete="new-password"
+                required
+              />
+            </div>
+
+            {error && <p className="modern-auth-error">{error}</p>}
+            {success && <p className="modern-auth-success">{success}</p>}
+
+            <button type="submit" disabled={loading}>
+              {loading ? "Creating Account..." : "Create Account"}
+              {!loading && <span>→</span>}
+            </button>
+          </form>
+
+          <p className="auth-bottom-text">
+            Already have an account?
+            <Link to="/login"> Sign In</Link>
+          </p>
+
+          <Link to="/" className="auth-back-link">
+            ← Back to Home
+          </Link>
+
+          <div className="auth-legal">
+            LEARNHUB LMS <span>•</span> LEARNING MANAGEMENT SYSTEM
+          </div>
+        </div>
+      </section>
     </main>
   );
 }

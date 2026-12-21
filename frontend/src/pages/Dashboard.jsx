@@ -146,8 +146,8 @@ function Dashboard({ role }) {
       { label: "Manage Users", icon: "👥", target: "manage-users" },
       { label: "Manage Teachers", icon: "👨‍🏫", target: "manage-teachers" },
       { label: "Manage Students", icon: "🎓", target: "manage-students" },
-      { label: "Manage Tasks", icon: "📚", target: "manage-admin-tasks" },
       { label: "Manage Domains", icon: "📂", target: "manage-domains" },
+      { label: "Manage Tasks", icon: "📚", target: "manage-admin-tasks" },
       { label: "Submissions", icon: "▤", target: "submissions" },
     ],
     teacher: [
@@ -2640,16 +2640,32 @@ function Dashboard({ role }) {
                       />
                     </div>
                   </div>
-                  <div className="user-action-buttons">
-                    <button className="create-teacher-button" type="submit" disabled={domainSaving}>
-                      {domainSaving ? "Saving..." : editingDomainId ? "Update Domain" : "＋ Add Domain"}
+
+                  <div className="domain-form-actions">
+                    <button
+                      className="domain-submit-button"
+                      type="submit"
+                      disabled={domainSaving}
+                    >
+                      {domainSaving
+                        ? "Saving..."
+                        : editingDomainId
+                          ? "Update Domain"
+                          : "＋ Add Domain"}
                     </button>
+
                     {editingDomainId && (
-                      <button type="button" className="view-user-button" onClick={resetDomainForm} disabled={domainSaving}>
+                      <button
+                        type="button"
+                        className="domain-cancel-button"
+                        onClick={resetDomainForm}
+                        disabled={domainSaving}
+                      >
                         Cancel Editing
                       </button>
                     )}
                   </div>
+
                   {domainMessage && <p className="create-teacher-success">{domainMessage}</p>}
                   {domainError && <p className="create-teacher-error">{domainError}</p>}
                 </form>
