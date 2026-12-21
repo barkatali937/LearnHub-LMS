@@ -1,83 +1,78 @@
-# LearnHub – Learning Management System (LMS)
+# LearnHub LMS
 
-**LearnHub** is a web-based Learning Management System developed using the MERN Stack. It is designed for educational institutes, coaching classes, and training centres to manage students, teachers, learning domains, assignments, submissions, and academic progress through a single platform.
+A Role-Based Learning Management System built using the MERN Stack.
 
-## Project Overview
+LearnHub LMS is an institute-oriented web application designed to help educational institutes manage students, teachers, learning tasks, submissions, and academic progress through a centralized platform.
 
-LearnHub provides separate dashboards for Admin, Teacher, and Student users. It simplifies academic activities by providing task management, assignment submission, evaluation, notifications, and progress tracking.
+## Features
 
-## Key Features
-
-### 1. Admin Module
-- Admin dashboard with system statistics.
-- Manage students and teachers.
-- Create teacher accounts.
-- Activate and deactivate user accounts.
-- Manage learning domains.
-- Create, edit, and delete domains.
-- Prevent deletion of domains linked to existing tasks.
-- View and manage learning tasks.
-- Access student submissions.
-- Manage notifications.
-
-### 2. Teacher Module
-- Teacher dashboard.
-- Create, edit, and delete tasks.
-- Assign tasks to learning domains.
-- Set task difficulty levels:
-  - Beginner
-  - Intermediate
-  - Advanced
-- Set task deadlines.
-- View student submissions.
-- Review assignments.
-- Provide marks and feedback.
-- Manage notifications.
-
-### 3. Student Module
-- Student registration and login.
-- Student dashboard.
-- View available tasks.
-- Filter tasks by domain and difficulty level.
-- Submit assignments using text and file uploads.
-- Resubmit assignments.
-- View submission status.
-- View marks and teacher feedback.
-- Track academic progress.
-- View submission history.
-- Clear submission history from personal view without deleting original records.
-- View deleted task history.
-- Manage notifications and profile.
-
-### 4. Additional Features
+### 1. Role-Based Authentication
+- Secure user login and registration.
+- Three roles: Admin, Teacher, and Student.
 - JWT-based authentication.
-- Role-based access control.
-- Protected routes.
-- MongoDB database integration.
-- File uploads using Multer.
-- Toast notifications.
-- Responsive dashboard interface.
-- Secure role-based API access.
+- Protected routes and role-based access.
+- Students can register through the public registration page.
+- Teacher accounts are managed by Admin.
 
-## Technology Stack
+### 2. Admin Dashboard
+- Manage students and teachers.
+- Create and manage teacher accounts.
+- Manage learning domains.
+- Monitor tasks and submissions.
+- Manage user accounts and access status.
 
-| Category | Technology |
-|---|---|
-| Frontend | React.js, Vite |
-| Styling | Tailwind CSS, CSS |
-| Backend | Node.js, Express.js |
-| Database | MongoDB Atlas |
-| ODM | Mongoose |
-| Authentication | JWT |
-| File Upload | Multer |
-| API Communication | Fetch API |
-| Version Control | Git and GitHub |
+### 3. Teacher Dashboard
+- Create, edit, and delete learning tasks.
+- Assign tasks to students.
+- Organize tasks by domain and difficulty level.
+- View student submissions.
+- Review submissions, assign marks, and provide feedback.
+
+### 4. Student Dashboard
+- View available learning tasks.
+- Filter tasks by domain and difficulty level.
+- Submit answers using text or file uploads.
+- Resubmit tasks when required.
+- View submission status, marks, and teacher feedback.
+- Access personal submission records.
+
+### 5. Additional Features
+- Beginner, Intermediate, and Advanced task levels.
+- Profile management and profile photo upload.
+- Password change functionality.
+- Light Mode and Dark Mode.
+- Notification system with toast messages.
+- Responsive user interface.
+- Submission history management.
+
+## Technologies Used
+
+### Frontend
+- React.js
+- Vite
+- JavaScript
+- HTML5
+- CSS3
+- Tailwind CSS
+
+### Backend
+- Node.js
+- Express.js
+- MongoDB
+- Mongoose
+- JWT Authentication
+- Multer
+
+### Development Tools
+- Visual Studio Code
+- Git and GitHub
+- MongoDB Atlas
+- Postman
 
 ## Project Structure
 
 ```text
 LearnHub/
-│
 ├── backend/
 │   ├── config/
 │   ├── controllers/
@@ -85,31 +80,28 @@ LearnHub/
 │   ├── models/
 │   ├── routes/
 │   ├── uploads/
-│   ├── .env.example
 │   └── server.js
 │
 ├── frontend/
 │   ├── public/
-│   ├── src/
-│   │   ├── components/
-│   │   ├── context/
-│   │   ├── pages/
-│   │   └── assets/
-│   └── package.json
+│   └── src/
+│       ├── components/
+│       ├── context/
+│       ├── pages/
+│       ├── App.jsx
+│       └── index.css
 │
 ├── .gitignore
 └── README.md
 ```
 
-*Note: Folder structure may vary slightly depending on the final project files.*
+*Note: Update the folder structure above if your actual project folders differ.*
 
 ## Installation and Setup
 
 ### Prerequisites
-
-- Node.js (LTS)
+- Node.js and npm
 - MongoDB Atlas account or local MongoDB
-- Visual Studio Code
 - Git
 
 ### 1. Clone the Repository
@@ -126,9 +118,7 @@ cd backend
 npm install
 ```
 
-Create a `.env` file inside the backend folder and configure the required environment variables according to the backend configuration.
-
-Example:
+Create a `.env` file inside the backend folder:
 
 ```env
 PORT=5000
@@ -136,15 +126,13 @@ MONGO_URI=your_mongodb_connection_string
 JWT_SECRET=your_secret_key
 ```
 
+Add any other environment variables required by your backend configuration.
+
 Start the backend:
 
 ```bash
 npm run dev
 ```
-
-Backend URL:
-
-`http://localhost:5000`
 
 ### 3. Frontend Setup
 
@@ -156,55 +144,54 @@ npm install
 npm run dev
 ```
 
-Frontend URL:
+Open the local development URL shown by Vite, usually:
 
-`http://localhost:5173`
+```text
+http://localhost:5173
+```
 
-## User Roles
+## Application Roles
 
 | Role | Responsibilities |
 |---|---|
-| Admin | User management, domain management, system monitoring |
-| Teacher | Task creation, assignment evaluation, marks and feedback |
-| Student | Task viewing, assignment submission, progress tracking |
+| Admin | Manage users, teachers, domains, tasks, and submissions |
+| Teacher | Create tasks, review submissions, assign marks and feedback |
+| Student | View tasks, submit work, and track academic progress |
 
-## Database Models
+## Database
 
-The application uses MongoDB with Mongoose models for managing:
+LearnHub LMS uses MongoDB for storing application data.
 
+Main database models include:
 - User
 - Domain
 - Task
 - Submission
 - Notification
 
-## Future Scope
+## Security
+- JWT-based authentication.
+- Password hashing.
+- Protected API routes.
+- Role-based authorization.
+- File upload validation.
 
-- Online quizzes and examinations.
-- Attendance management.
-- Advanced performance analytics.
+## Future Enhancements
 - Email notifications.
-- Additional learning resources.
-- Deployment on a cloud hosting platform.
+- Advanced learning analytics.
+- Additional assessment features.
+- Institute branding and customization.
 
-## Project Information
+## Developer
 
-**Project Name:** LearnHub – Learning Management System
+**Barkat Ali Shaikh**
 
-**Project Type:** MERN Stack Web Application
+TY B.Sc. Computer Science  
+CHM College  
+University of Mumbai
 
-**Academic Purpose:** On-the-Job Training (OJT) Project
+## Project
 
-**Developer:** Barkat Ali Shaikh
+**LearnHub – Learning Management System**
 
-**College:** CHM College
-
-**University:** University of Mumbai
-
-## GitHub Repository
-
-[LearnHub LMS – GitHub Repository](https://github.com/barkatali937/LearnHub-LMS)
-
----
-
-**LearnHub – Making Learning Management Simpler.**
+Developed as part of the On-the-Job Training (OJT) project.
