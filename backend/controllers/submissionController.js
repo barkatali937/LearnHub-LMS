@@ -4,6 +4,7 @@ import Task from "../models/Task.js";
 import Notification from "../models/Notification.js";
 import User from "../models/User.js";
 import mongoose from "mongoose";
+import QuizAttempt from "../models/QuizAttempt.js";
 
 // Submit or Resubmit Task
 export const createSubmission = async (req, res) => {
@@ -181,12 +182,22 @@ export const getSubmissions = async (req, res) => {
   }
 };
 
-// Clear Student's Submission History
+// Clear Student's Submission History and Quiz Attempt History
 // This only hides records from the student's view.
-// It does NOT delete submissions, files, marks or feedback.
+// It does NOT delete submissions, quiz attempts, marks, feedback,
+// answer reviews or uploaded files.
 export const clearSubmissionHistory = async (req, res) => {
   try {
-    const result = await Submission.updateMany(
+    if (req.user.role !== "student") {
+      return res.status(403).json({
+        message: "Only students can clear their history.",
+      });
+    }
+
+    const hiddenAt = new Date();
+
+    // Hide Submission History.
+    const submissionResult = await Submission.updateMany(
       {
         student: req.user.id,
         hiddenFromStudent: { $ne: true },
@@ -194,20 +205,36 @@ export const clearSubmissionHistory = async (req, res) => {
       {
         $set: {
           hiddenFromStudent: true,
-          historyHiddenAt: new Date(),
+          historyHiddenAt: hiddenAt,
+        },
+      }
+    );
+
+    // Hide Quiz Attempt History.
+    const quizAttemptResult = await QuizAttempt.updateMany(
+      {
+        student: req.user.id,
+        status: "submitted",
+        hiddenFromStudent: { $ne: true },
+      },
+      {
+        $set: {
+          hiddenFromStudent: true,
+          historyHiddenAt: hiddenAt,
         },
       }
     );
 
     return res.status(200).json({
-      message: "Submission history cleared from your view.",
-      hiddenCount: result.modifiedCount,
+      message: "Submission History and Quiz Attempt History cleared from your view.",
+      hiddenSubmissions: submissionResult.modifiedCount,
+      hiddenQuizAttempts: quizAttemptResult.modifiedCount,
     });
   } catch (error) {
-    console.error("Clear submission history error:", error.message);
+    console.error("Clear student history error:", error.message);
 
     return res.status(500).json({
-      message: "Failed to clear submission history.",
+      message: "Failed to clear history.",
     });
   }
 };

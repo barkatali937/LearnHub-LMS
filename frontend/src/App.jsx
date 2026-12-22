@@ -8,6 +8,8 @@ import Register from "./pages/Register.jsx";
 import Profile from "./pages/Profile.jsx";
 import { ToastProvider } from "./context/ToastContext.jsx";
 import { ThemeProvider } from "./context/ThemeContext.jsx";
+import Quizzes from "./pages/Quizzes.jsx";
+import QuizAttempt from "./pages/QuizAttempt.jsx";
 
 function Home() {
   const [apiStatus, setApiStatus] = useState("Checking backend...");
@@ -213,6 +215,27 @@ function App() {
             }
           >
             <Route path="/profile" element={<Profile />} />
+          </Route>
+
+          {/* Quiz Module - All Roles */}
+          <Route
+            element={
+              <ProtectedRoute
+                allowedRoles={["admin", "teacher", "student"]}
+              />
+            }
+          >
+            <Route path="/quizzes" element={<Quizzes />} />
+          </Route>
+
+          {/* Student Quiz Attempt */}
+          <Route
+            element={<ProtectedRoute allowedRoles={["student"]} />}
+          >
+            <Route
+              path="/quiz/:id/attempt"
+              element={<QuizAttempt />}
+            />
           </Route>
 
           <Route path="*" element={<h1>404 - Page Not Found</h1>} />

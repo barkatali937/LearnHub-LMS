@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
 import { useTheme } from "../context/ThemeContext.jsx";
+import Quizzes from "./Quizzes.jsx";
 
 function Dashboard({ role }) {
   const { user, token, logout } = useAuth();
@@ -91,6 +92,10 @@ function Dashboard({ role }) {
   const [adminTaskLevelFilter, setAdminTaskLevelFilter] = useState("all");
   const [selectedAdminTask, setSelectedAdminTask] = useState(null);
   const [adminTaskDeletingId, setAdminTaskDeletingId] = useState(null);
+  const [quizAttempts, setQuizAttempts] = useState([]);
+  const [quizAttemptsLoading, setQuizAttemptsLoading] = useState(false);
+  const [quizAttemptsError, setQuizAttemptsError] = useState("");
+  const [clearingHistory, setClearingHistory] = useState(false);
 
   const dashboardData = {
     admin: {
@@ -144,6 +149,7 @@ function Dashboard({ role }) {
   const navigationItems = {
     admin: [
       { label: "Overview", icon: "▦", target: "overview" },
+      { label: "Quizzes", icon: "📝", target: "quizzes" },
       { label: "Create Teacher", icon: "➕", target: "create-teacher" },
       { label: "Manage Users", icon: "👥", target: "manage-users" },
       { label: "Manage Teachers", icon: "👨‍🏫", target: "manage-teachers" },
@@ -154,6 +160,7 @@ function Dashboard({ role }) {
     ],
     teacher: [
       { label: "Overview", icon: "▦", target: "overview" },
+      { label: "Quizzes", icon: "📝", target: "quizzes" },
       { label: "Create Tasks", icon: "➕", target: "manage-tasks" },
       { label: "My Created Tasks", icon: "▤", target: "my-created-tasks" },
       { label: "Performance", icon: "◉", target: "performance" },
@@ -162,6 +169,7 @@ function Dashboard({ role }) {
     student: [
       { label: "Overview", icon: "⌂", target: "overview" },
       { label: "My Progress", icon: "▥", target: "progress" },
+      { label: "Quizzes", icon: "📝", target: "quizzes" },
       { label: "Available Tasks", icon: "▤", target: "tasks" },
       { label: "Your Records", icon: "▧", target: "records" },
     ],
@@ -262,64 +270,64 @@ function Dashboard({ role }) {
   };
 
   const handleDeleteDomain = async (domain) => {
-  const confirmed = window.confirm(
-    `Delete the domain "${domain.name}"? Existing tasks and submissions must remain safe.`
-  );
+    const confirmed = window.confirm(
+      `Delete the domain "${domain.name}"? Existing tasks and submissions must remain safe.`
+    );
 
-  if (!confirmed) return;
+    if (!confirmed) return;
 
-  setDomainDeletingId(domain._id);
-  setDomainMessage("");
-  setDomainError("");
+    setDomainDeletingId(domain._id);
+    setDomainMessage("");
+    setDomainError("");
 
-  try {
-    const response = await fetch(
-      `http://localhost:5000/api/domains/${domain._id}`,
-      {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/domains/${domain._id}`,
+        {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to delete domain.");
       }
-    );
 
-    const result = await response.json();
+      setDomains((previous) =>
+        previous.filter((item) => item._id !== domain._id)
+      );
 
-    if (!response.ok) {
-      throw new Error(result.message || "Unable to delete domain.");
-    }
+      setTasks((previous) =>
+        previous.map((task) => {
+          const taskDomainId = task.domain?._id || task.domain;
 
-    setDomains((previous) =>
-      previous.filter((item) => item._id !== domain._id)
-    );
-
-    setTasks((previous) =>
-      previous.map((task) => {
-        const taskDomainId = task.domain?._id || task.domain;
-
-        return String(taskDomainId) === String(domain._id)
-          ? {
+          return String(taskDomainId) === String(domain._id)
+            ? {
               ...task,
               domain: { _id: domain._id, name: domain.name },
             }
-          : task;
-      })
-    );
+            : task;
+        })
+      );
 
-    if (editingDomainId === domain._id) resetDomainForm();
+      if (editingDomainId === domain._id) resetDomainForm();
 
-    const successMessage =
-      result.message || "Domain deleted successfully.";
+      const successMessage =
+        result.message || "Domain deleted successfully.";
 
-    setDomainMessage(successMessage);
-    showToast(successMessage, "success");
-  } catch (err) {
-    const errorMessage = err.message || "Unable to delete domain.";
+      setDomainMessage(successMessage);
+      showToast(successMessage, "success");
+    } catch (err) {
+      const errorMessage = err.message || "Unable to delete domain.";
 
-    setDomainError(errorMessage);
-    showToast(errorMessage, "error");
-  } finally {
-    setDomainDeletingId(null);
-  }
-};
+      setDomainError(errorMessage);
+      showToast(errorMessage, "error");
+    } finally {
+      setDomainDeletingId(null);
+    }
+  };
 
   const resetTaskForm = () => {
     setTaskTitle("");
@@ -331,73 +339,73 @@ function Dashboard({ role }) {
   };
 
   const handleTaskSubmit = async (event) => {
-  event.preventDefault();
+    event.preventDefault();
 
-  setTaskMessage("");
-  setTaskError("");
+    setTaskMessage("");
+    setTaskError("");
 
-  if (
-    !taskTitle.trim() ||
-    !taskDescription.trim() ||
-    !taskDomain ||
-    !taskLevel ||
-    !taskDeadline
-  ) {
-    const message = "Please fill in all task details.";
-    setTaskError(message);
-    showToast(message, "warning");
-    return;
-  }
-
-  setTaskSaving(true);
-
-  try {
-    const isEditing = Boolean(editingTaskId);
-
-    const url = isEditing
-      ? `http://localhost:5000/api/tasks/${editingTaskId}`
-      : "http://localhost:5000/api/tasks";
-
-    const response = await fetch(url, {
-      method: isEditing ? "PUT" : "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        title: taskTitle.trim(),
-        description: taskDescription.trim(),
-        domain: taskDomain,
-        level: taskLevel,
-        deadline: taskDeadline,
-      }),
-    });
-
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error(result.message || "Unable to save task.");
+    if (
+      !taskTitle.trim() ||
+      !taskDescription.trim() ||
+      !taskDomain ||
+      !taskLevel ||
+      !taskDeadline
+    ) {
+      const message = "Please fill in all task details.";
+      setTaskError(message);
+      showToast(message, "warning");
+      return;
     }
 
-    const successMessage =
-      result.message ||
-      (isEditing
-        ? "Task updated successfully."
-        : "Task created successfully.");
+    setTaskSaving(true);
 
-    setTaskMessage(successMessage);
-    showToast(successMessage, "success");
+    try {
+      const isEditing = Boolean(editingTaskId);
 
-    resetTaskForm();
-    await fetchTeacherTasks();
-  } catch (err) {
-    const errorMessage = err.message || "Something went wrong.";
-    setTaskError(errorMessage);
-    showToast(errorMessage, "error");
-  } finally {
-    setTaskSaving(false);
-  }
-};
+      const url = isEditing
+        ? `http://localhost:5000/api/tasks/${editingTaskId}`
+        : "http://localhost:5000/api/tasks";
+
+      const response = await fetch(url, {
+        method: isEditing ? "PUT" : "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          title: taskTitle.trim(),
+          description: taskDescription.trim(),
+          domain: taskDomain,
+          level: taskLevel,
+          deadline: taskDeadline,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to save task.");
+      }
+
+      const successMessage =
+        result.message ||
+        (isEditing
+          ? "Task updated successfully."
+          : "Task created successfully.");
+
+      setTaskMessage(successMessage);
+      showToast(successMessage, "success");
+
+      resetTaskForm();
+      await fetchTeacherTasks();
+    } catch (err) {
+      const errorMessage = err.message || "Something went wrong.";
+      setTaskError(errorMessage);
+      showToast(errorMessage, "error");
+    } finally {
+      setTaskSaving(false);
+    }
+  };
 
   const handleEditTask = (task) => {
     setEditingTaskId(task._id);
@@ -421,54 +429,54 @@ function Dashboard({ role }) {
   };
 
   const handleDeleteTask = async (taskId) => {
-  const confirmed = window.confirm(
-    "Are you sure you want to delete this task?"
-  );
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this task?"
+    );
 
-  if (!confirmed) return;
+    if (!confirmed) return;
 
-  setTaskDeletingId(taskId);
-  setTaskMessage("");
-  setTaskError("");
+    setTaskDeletingId(taskId);
+    setTaskMessage("");
+    setTaskError("");
 
-  try {
-    const response = await fetch(
-      `http://localhost:5000/api/tasks/${taskId}`,
-      {
-        method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/tasks/${taskId}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to delete task.");
       }
-    );
 
-    const result = await response.json();
+      setTasks((previous) =>
+        previous.filter((task) => task._id !== taskId)
+      );
 
-    if (!response.ok) {
-      throw new Error(result.message || "Unable to delete task.");
+      if (editingTaskId === taskId) {
+        resetTaskForm();
+      }
+
+      const successMessage =
+        result.message || "Task deleted successfully.";
+
+      setTaskMessage(successMessage);
+      showToast(successMessage, "success");
+    } catch (err) {
+      const errorMessage = err.message || "Something went wrong.";
+      setTaskError(errorMessage);
+      showToast(errorMessage, "error");
+    } finally {
+      setTaskDeletingId(null);
     }
-
-    setTasks((previous) =>
-      previous.filter((task) => task._id !== taskId)
-    );
-
-    if (editingTaskId === taskId) {
-      resetTaskForm();
-    }
-
-    const successMessage =
-      result.message || "Task deleted successfully.";
-
-    setTaskMessage(successMessage);
-    showToast(successMessage, "success");
-  } catch (err) {
-    const errorMessage = err.message || "Something went wrong.";
-    setTaskError(errorMessage);
-    showToast(errorMessage, "error");
-  } finally {
-    setTaskDeletingId(null);
-  }
-};
+  };
 
   const handleAdminDeleteTask = async (taskId) => {
     const confirmed = window.confirm(
@@ -514,196 +522,195 @@ function Dashboard({ role }) {
   };
 
   const handleCreateTeacher = async (event) => {
-  event.preventDefault();
-  setTeacherCreateMessage("");
-  setTeacherCreateError("");
+    event.preventDefault();
+    setTeacherCreateMessage("");
+    setTeacherCreateError("");
 
-  if (!teacherName.trim() || !teacherEmail.trim() || !teacherPassword) {
-    const message = "Please fill in all teacher details.";
-    setTeacherCreateError(message);
-    showToast(message, "warning");
-    return;
-  }
-
-  if (teacherPassword.length < 8) {
-    const message = "Password must be at least 8 characters.";
-    setTeacherCreateError(message);
-    showToast(message, "warning");
-    return;
-  }
-
-  setCreatingTeacher(true);
-
-  try {
-    const response = await fetch(
-      "http://localhost:5000/api/auth/create-teacher",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          name: teacherName.trim(),
-          email: teacherEmail.trim(),
-          password: teacherPassword,
-        }),
-      }
-    );
-
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error(result.message || "Unable to create teacher account.");
+    if (!teacherName.trim() || !teacherEmail.trim() || !teacherPassword) {
+      const message = "Please fill in all teacher details.";
+      setTeacherCreateError(message);
+      showToast(message, "warning");
+      return;
     }
 
-    const successMessage =
-      result.message || "Teacher account created successfully.";
-
-    setTeacherCreateMessage(successMessage);
-    showToast(successMessage, "success");
-
-    setTeacherName("");
-    setTeacherEmail("");
-    setTeacherPassword("");
-
-    const usersResponse = await fetch(
-      "http://localhost:5000/api/auth/users",
-      {
-        headers: { Authorization: `Bearer ${token}` },
-      }
-    );
-
-    const usersResult = await usersResponse.json();
-
-    if (usersResponse.ok) {
-      setUsers(usersResult.users || []);
+    if (teacherPassword.length < 8) {
+      const message = "Password must be at least 8 characters.";
+      setTeacherCreateError(message);
+      showToast(message, "warning");
+      return;
     }
-  } catch (err) {
-    const errorMessage = err.message || "Something went wrong.";
-    setTeacherCreateError(errorMessage);
-    showToast(errorMessage, "error");
-  } finally {
-    setCreatingTeacher(false);
-  }
-};
+
+    setCreatingTeacher(true);
+
+    try {
+      const response = await fetch(
+        "http://localhost:5000/api/auth/create-teacher",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            name: teacherName.trim(),
+            email: teacherEmail.trim(),
+            password: teacherPassword,
+          }),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to create teacher account.");
+      }
+
+      const successMessage =
+        result.message || "Teacher account created successfully.";
+
+      setTeacherCreateMessage(successMessage);
+      showToast(successMessage, "success");
+
+      setTeacherName("");
+      setTeacherEmail("");
+      setTeacherPassword("");
+
+      const usersResponse = await fetch(
+        "http://localhost:5000/api/auth/users",
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+
+      const usersResult = await usersResponse.json();
+
+      if (usersResponse.ok) {
+        setUsers(usersResult.users || []);
+      }
+    } catch (err) {
+      const errorMessage = err.message || "Something went wrong.";
+      setTeacherCreateError(errorMessage);
+      showToast(errorMessage, "error");
+    } finally {
+      setCreatingTeacher(false);
+    }
+  };
 
   const handleToggleUserStatus = async (targetUser) => {
-  if (!targetUser?._id || statusLoadingId) return;
+    if (!targetUser?._id || statusLoadingId) return;
 
-  const nextStatus = targetUser.isActive === false;
+    const nextStatus = targetUser.isActive === false;
 
-  setStatusLoadingId(targetUser._id);
-  setStatusMessage("");
-  setStatusError("");
+    setStatusLoadingId(targetUser._id);
+    setStatusMessage("");
+    setStatusError("");
 
-  try {
-    const response = await fetch(
-      `http://localhost:5000/api/auth/users/${targetUser._id}/status`,
-      {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ isActive: nextStatus }),
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/auth/users/${targetUser._id}/status`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ isActive: nextStatus }),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to update account status.");
       }
-    );
 
-    const result = await response.json();
+      const updatedUser = result.user;
 
-    if (!response.ok) {
-      throw new Error(result.message || "Unable to update account status.");
+      if (!updatedUser) {
+        throw new Error("Updated user details were not returned by the server.");
+      }
+
+      setUsers((previous) =>
+        previous.map((item) =>
+          item._id === updatedUser._id ? updatedUser : item
+        )
+      );
+
+      setSelectedTeacher((previous) =>
+        previous?._id === updatedUser._id ? updatedUser : previous
+      );
+
+      setSelectedStudent((previous) =>
+        previous?._id === updatedUser._id ? updatedUser : previous
+      );
+
+      const successMessage = `${updatedUser.name}'s account has been ${nextStatus ? "activated" : "deactivated"
+        } successfully.`;
+
+      setStatusMessage(successMessage);
+      showToast(successMessage, "success");
+    } catch (err) {
+      const errorMessage = err.message || "Something went wrong.";
+      setStatusError(errorMessage);
+      showToast(errorMessage, "error");
+    } finally {
+      setStatusLoadingId(null);
     }
-
-    const updatedUser = result.user;
-
-    if (!updatedUser) {
-      throw new Error("Updated user details were not returned by the server.");
-    }
-
-    setUsers((previous) =>
-      previous.map((item) =>
-        item._id === updatedUser._id ? updatedUser : item
-      )
-    );
-
-    setSelectedTeacher((previous) =>
-      previous?._id === updatedUser._id ? updatedUser : previous
-    );
-
-    setSelectedStudent((previous) =>
-      previous?._id === updatedUser._id ? updatedUser : previous
-    );
-
-    const successMessage = `${updatedUser.name}'s account has been ${
-      nextStatus ? "activated" : "deactivated"
-    } successfully.`;
-
-    setStatusMessage(successMessage);
-    showToast(successMessage, "success");
-  } catch (err) {
-    const errorMessage = err.message || "Something went wrong.";
-    setStatusError(errorMessage);
-    showToast(errorMessage, "error");
-  } finally {
-    setStatusLoadingId(null);
-  }
-};
+  };
 
   const handleDeleteUser = async () => {
-  if (!deleteTarget?._id) return;
+    if (!deleteTarget?._id) return;
 
-  setDeleteLoading(true);
-  setDeleteMessage("");
-  setDeleteError("");
+    setDeleteLoading(true);
+    setDeleteMessage("");
+    setDeleteError("");
 
-  try {
-    const response = await fetch(
-      `http://localhost:5000/api/auth/users/${deleteTarget._id}`,
-      {
-        method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/auth/users/${deleteTarget._id}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to delete this account.");
       }
-    );
 
-    const result = await response.json();
+      const deletedId = deleteTarget._id;
 
-    if (!response.ok) {
-      throw new Error(result.message || "Unable to delete this account.");
+      setUsers((previous) =>
+        previous.filter((item) => item._id !== deletedId)
+      );
+
+      setSelectedTeacher((previous) =>
+        previous?._id === deletedId ? null : previous
+      );
+
+      setSelectedStudent((previous) =>
+        previous?._id === deletedId ? null : previous
+      );
+
+      setDeleteTarget(null);
+
+      const successMessage =
+        result.message || "User account deleted successfully.";
+
+      setDeleteMessage(successMessage);
+      showToast(successMessage, "success");
+    } catch (err) {
+      const errorMessage = err.message || "Something went wrong.";
+      setDeleteError(errorMessage);
+      showToast(errorMessage, "error");
+    } finally {
+      setDeleteLoading(false);
     }
-
-    const deletedId = deleteTarget._id;
-
-    setUsers((previous) =>
-      previous.filter((item) => item._id !== deletedId)
-    );
-
-    setSelectedTeacher((previous) =>
-      previous?._id === deletedId ? null : previous
-    );
-
-    setSelectedStudent((previous) =>
-      previous?._id === deletedId ? null : previous
-    );
-
-    setDeleteTarget(null);
-
-    const successMessage =
-      result.message || "User account deleted successfully.";
-
-    setDeleteMessage(successMessage);
-    showToast(successMessage, "success");
-  } catch (err) {
-    const errorMessage = err.message || "Something went wrong.";
-    setDeleteError(errorMessage);
-    showToast(errorMessage, "error");
-  } finally {
-    setDeleteLoading(false);
-  }
-};
+  };
 
   const handleLogout = () => {
     logout();
@@ -711,52 +718,52 @@ function Dashboard({ role }) {
   };
 
   const handleSubmission = async (taskId) => {
-  if (!answer.trim() && !selectedFile) {
-    const message = "Please enter an answer or select a file.";
-    setSubmissionMessage(message);
-    showToast(message, "warning");
-    return;
-  }
-
-  const formData = new FormData();
-  formData.append("taskId", taskId);
-
-  if (answer.trim()) formData.append("answer", answer);
-  if (selectedFile) formData.append("file", selectedFile);
-
-  setSubmitting(true);
-  setSubmissionMessage("");
-
-  try {
-    const response = await fetch("http://localhost:5000/api/submissions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-      body: formData,
-    });
-
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error(result.message || "Submission failed.");
+    if (!answer.trim() && !selectedFile) {
+      const message = "Please enter an answer or select a file.";
+      setSubmissionMessage(message);
+      showToast(message, "warning");
+      return;
     }
 
-    const successMessage = result.message || "Task submitted successfully.";
+    const formData = new FormData();
+    formData.append("taskId", taskId);
 
-    setSubmissionMessage(successMessage);
-    showToast(successMessage, "success");
+    if (answer.trim()) formData.append("answer", answer);
+    if (selectedFile) formData.append("file", selectedFile);
 
-    setAnswer("");
-    setSelectedFile(null);
+    setSubmitting(true);
+    setSubmissionMessage("");
 
-    await fetchStudentSubmissions();
-  } catch (err) {
-    const errorMessage = err.message || "Submission failed.";
-    setSubmissionMessage(errorMessage);
-    showToast(errorMessage, "error");
-  } finally {
-    setSubmitting(false);
-  }
-};
+    try {
+      const response = await fetch("http://localhost:5000/api/submissions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Submission failed.");
+      }
+
+      const successMessage = result.message || "Task submitted successfully.";
+
+      setSubmissionMessage(successMessage);
+      showToast(successMessage, "success");
+
+      setAnswer("");
+      setSelectedFile(null);
+
+      await fetchStudentSubmissions();
+    } catch (err) {
+      const errorMessage = err.message || "Submission failed.";
+      setSubmissionMessage(errorMessage);
+      showToast(errorMessage, "error");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const fetchStudentSubmissions = async () => {
     try {
@@ -907,41 +914,41 @@ function Dashboard({ role }) {
   };
 
   const markAllNotificationsRead = async () => {
-  setNotificationActionId("all");
-  setNotificationError("");
+    setNotificationActionId("all");
+    setNotificationError("");
 
-  try {
-    const response = await fetch(
-      "http://localhost:5000/api/notifications/read-all",
-      {
-        method: "PUT",
-        headers: { Authorization: `Bearer ${token}` },
-      }
-    );
-
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error(
-        result.message || "Unable to mark all notifications as read."
+    try {
+      const response = await fetch(
+        "http://localhost:5000/api/notifications/read-all",
+        {
+          method: "PUT",
+          headers: { Authorization: `Bearer ${token}` },
+        }
       );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Unable to mark all notifications as read."
+        );
+      }
+
+      setNotifications((previous) =>
+        previous.map((item) => ({ ...item, isRead: true }))
+      );
+
+      showToast("All notifications marked as read.", "success");
+    } catch (err) {
+      const errorMessage =
+        err.message || "Unable to update notifications.";
+
+      setNotificationError(errorMessage);
+      showToast(errorMessage, "error");
+    } finally {
+      setNotificationActionId(null);
     }
-
-    setNotifications((previous) =>
-      previous.map((item) => ({ ...item, isRead: true }))
-    );
-
-    showToast("All notifications marked as read.", "success");
-  } catch (err) {
-    const errorMessage =
-      err.message || "Unable to update notifications.";
-
-    setNotificationError(errorMessage);
-    showToast(errorMessage, "error");
-  } finally {
-    setNotificationActionId(null);
-  }
-};
+  };
 
   const deleteNotification = async (id) => {
     try {
@@ -1189,6 +1196,46 @@ function Dashboard({ role }) {
     fetchSubmissions();
   }, [role, token]);
 
+
+useEffect(() => {
+  if (role !== "student" || !token) return;
+
+  const fetchQuizAttempts = async () => {
+    setQuizAttemptsLoading(true);
+    setQuizAttemptsError("");
+
+    try {
+      const response = await fetch(
+        "http://localhost:5000/api/quizzes/attempts/all",
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Unable to load quiz results."
+        );
+      }
+
+      setQuizAttempts(result.attempts || []);
+    } catch (err) {
+      setQuizAttemptsError(
+        err.message || "Unable to load quiz results."
+      );
+    } finally {
+      setQuizAttemptsLoading(false);
+    }
+  };
+
+  fetchQuizAttempts();
+}, [role, token]);
+
+
   useEffect(() => {
     const fetchUsers = async () => {
       if (role !== "admin" || !token) return;
@@ -1269,79 +1316,79 @@ function Dashboard({ role }) {
   };
 
   const handleReview = async () => {
-  if (!selectedSubmission) return;
+    if (!selectedSubmission) return;
 
-  if (marks === "" || !feedback.trim()) {
-    const message = "Please enter marks and feedback.";
-    setReviewMessage(message);
-    showToast(message, "warning");
-    return;
-  }
-
-  const marksValue = Number(marks);
-
-  if (!Number.isInteger(marksValue) || marksValue < 0 || marksValue > 100) {
-    const message = "Marks must be a whole number between 0 and 100.";
-    setReviewMessage(message);
-    showToast(message, "warning");
-    return;
-  }
-
-  setReviewing(true);
-  setReviewMessage("");
-
-  try {
-    const response = await fetch(
-      `http://localhost:5000/api/submissions/${selectedSubmission._id}/review`,
-      {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          marks: marksValue,
-          feedback: feedback.trim(),
-        }),
-      }
-    );
-
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error(result.message || "Unable to review submission.");
+    if (marks === "" || !feedback.trim()) {
+      const message = "Please enter marks and feedback.";
+      setReviewMessage(message);
+      showToast(message, "warning");
+      return;
     }
 
-    const updatedSubmission = {
-      ...selectedSubmission,
-      marks: marksValue,
-      feedback: feedback.trim(),
-      status: "reviewed",
-    };
+    const marksValue = Number(marks);
 
-    setSubmissions((previous) =>
-      previous.map((submission) =>
-        submission._id === selectedSubmission._id
-          ? updatedSubmission
-          : submission
-      )
-    );
+    if (!Number.isInteger(marksValue) || marksValue < 0 || marksValue > 100) {
+      const message = "Marks must be a whole number between 0 and 100.";
+      setReviewMessage(message);
+      showToast(message, "warning");
+      return;
+    }
 
-    setSelectedSubmission(updatedSubmission);
+    setReviewing(true);
+    setReviewMessage("");
 
-    const successMessage =
-      result.message || "Submission reviewed successfully.";
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/submissions/${selectedSubmission._id}/review`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            marks: marksValue,
+            feedback: feedback.trim(),
+          }),
+        }
+      );
 
-    setReviewMessage(successMessage);
-    showToast(successMessage, "success");
-  } catch (err) {
-    const errorMessage = err.message || "Something went wrong.";
-    setReviewMessage(errorMessage);
-    showToast(errorMessage, "error");
-  } finally {
-    setReviewing(false);
-  }
-};
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to review submission.");
+      }
+
+      const updatedSubmission = {
+        ...selectedSubmission,
+        marks: marksValue,
+        feedback: feedback.trim(),
+        status: "reviewed",
+      };
+
+      setSubmissions((previous) =>
+        previous.map((submission) =>
+          submission._id === selectedSubmission._id
+            ? updatedSubmission
+            : submission
+        )
+      );
+
+      setSelectedSubmission(updatedSubmission);
+
+      const successMessage =
+        result.message || "Submission reviewed successfully.";
+
+      setReviewMessage(successMessage);
+      showToast(successMessage, "success");
+    } catch (err) {
+      const errorMessage = err.message || "Something went wrong.";
+      setReviewMessage(errorMessage);
+      showToast(errorMessage, "error");
+    } finally {
+      setReviewing(false);
+    }
+  };
   if (!data) return <p>Dashboard not found.</p>;
 
   const filteredTasks = tasks.filter((task) => {
@@ -1452,29 +1499,29 @@ function Dashboard({ role }) {
   const pendingTasks = Math.max(tasks.length - completedTasks, 0);
 
   const reviewedSubmissions = [
-  ...new Map(
-    submissions
-      .filter(
-        (submission) =>
-          submission.status === "reviewed" &&
-          submission.marks !== null &&
-          submission.marks !== undefined
-      )
-      .map((submission) => [submission._id, submission])
-  ).values(),
-];
+    ...new Map(
+      submissions
+        .filter(
+          (submission) =>
+            submission.status === "reviewed" &&
+            submission.marks !== null &&
+            submission.marks !== undefined
+        )
+        .map((submission) => [submission._id, submission])
+    ).values(),
+  ];
 
-const reviewedTasks = reviewedSubmissions.length;
+  const reviewedTasks = reviewedSubmissions.length;
 
-const averageMarks =
-  reviewedTasks > 0
-    ? Math.round(
+  const averageMarks =
+    reviewedTasks > 0
+      ? Math.round(
         reviewedSubmissions.reduce(
           (total, submission) => total + Number(submission.marks),
           0
         ) / reviewedTasks
       )
-    : 0;
+      : 0;
 
   const levelProgress = ["beginner", "intermediate", "advanced"].map((level) => {
     const levelTasks = tasks.filter((task) => task.level === level);
@@ -1529,6 +1576,10 @@ const averageMarks =
   const visibleHistorySubmissions = submissions.filter(
     (submission) => !submission.hiddenFromStudent
   );
+  const visibleQuizAttempts = quizAttempts.filter(
+    (attempt) =>
+      attempt.status === "submitted" && !attempt.hiddenFromStudent
+  );
 
   return (
     <main className="dashboard-page">
@@ -1546,20 +1597,36 @@ const averageMarks =
 
           <div className="sidebar-section-label centre">MENU</div>
 
+
           <nav className="sidebar-navigation">
             {navigationItems[role].map((item) => (
-              <a
-                href={`#${item.target}`}
-                className={`sidebar-nav-link ${activeMenu === item.target ? "active" : ""
-                  }`}
-                key={item.target}
-                onClick={() => setActiveMenu(item.target)}
-              >
-                <span className="sidebar-nav-icon">{item.icon}</span>
-                {item.label}
-              </a>
+              
+<a
+  href={`#${item.target}`}
+  className={`sidebar-nav-link ${
+    activeMenu === item.target ? "active" : ""
+  }`}
+  key={item.target}
+  onClick={(e) => {
+    if (item.target === "quizzes") {
+      e.preventDefault();
+      setActiveMenu("quizzes");
+      document.getElementById("quizzes")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    } else {
+      setActiveMenu(item.target);
+    }
+  }}
+>
+  <span className="sidebar-nav-icon">{item.icon}</span>
+  {item.label}
+</a>
+
             ))}
           </nav>
+
 
           <div className="sidebar-bottom">
             <div className="sidebar-user">
@@ -1813,6 +1880,12 @@ const averageMarks =
                 );
               })}
             </section>
+
+            {["admin", "teacher"].includes(role) && (
+              <section id="quizzes" className="quiz-dashboard-section">
+                <Quizzes embedded />
+              </section>
+            )}
 
             {role === "teacher" && (
               <section className="user-management-section" id="manage-tasks">
@@ -3373,6 +3446,12 @@ const averageMarks =
               </section>
             )}
 
+            {["student"].includes(role) && (
+              <section id="quizzes" className="quiz-dashboard-section">
+                <Quizzes embedded />
+              </section>
+            )}
+
             {role === "student" && (
               <section className="student-tasks" id="tasks">
                 <div className="tasks-heading">
@@ -3593,17 +3672,25 @@ const averageMarks =
                     <span className="task-count">
                       {visibleHistorySubmissions.length} Submissions
                     </span>
+                    <span className="task-count">
+                      {visibleQuizAttempts.length} Quiz Attempts
+                    </span>
                     <button
                       type="button"
                       className="delete-user-button"
-                      disabled={visibleHistorySubmissions.length === 0}
+                      disabled={
+                        clearingHistory ||
+                        (visibleHistorySubmissions.length === 0 &&
+                          visibleQuizAttempts.length === 0)
+                      }
                       onClick={async () => {
                         const confirmed = window.confirm(
-                          "Clear your submission history from this view? Your submissions, marks, feedback and uploaded files will not be deleted."
+                          "Clear both Submission History and Quiz Attempt History from your view? Your original submissions, quiz attempts, marks, feedback, answer reviews and uploaded files will not be deleted. Admin and Teacher will still be able to access the original records."
                         );
 
-                        if (!confirmed) return;
+                        if (!confirmed || clearingHistory) return;
 
+                        setClearingHistory(true);
                         try {
                           const response = await fetch(
                             "http://localhost:5000/api/submissions/history",
@@ -3615,10 +3702,12 @@ const averageMarks =
                             }
                           );
 
-                          const data = await response.json();
+                          const result = await response.json();
 
                           if (!response.ok) {
-                            throw new Error(data.message || "Failed to clear history.");
+                            throw new Error(
+                              result.message || "Failed to clear history."
+                            );
                           }
 
                           setSubmissions((previous) =>
@@ -3627,22 +3716,164 @@ const averageMarks =
                               hiddenFromStudent: true,
                             }))
                           );
-
-                          showToast(data.message, "success");
+                          setQuizAttempts((previous) =>
+                            previous.map((attempt) => ({
+                              ...attempt,
+                              hiddenFromStudent: true,
+                            }))
+                          );
+                          setHistoryClearedInSession(true);
+                          showToast(
+                            result.message ||
+                              "Submission History and Quiz Attempt History cleared from your view.",
+                            "success"
+                          );
                         } catch (error) {
-                          showToast(error.message, "error");
+                          showToast(
+                            error.message || "Failed to clear history.",
+                            "error"
+                          );
+                        } finally {
+                          setClearingHistory(false);
                         }
                       }}
                     >
-                      Clear History
+                      {clearingHistory ? "Clearing..." : "Clear History"}
                     </button>
+                  </div>
+                </div>
+
+                <div className="section-heading" style={{ marginTop: "30px" }}>
+                  <div>
+                    <span className="section-eyebrow">QUIZ RECORDS</span>
+                    <h2>Quiz Attempt History</h2>
+                    <p>View your previous quiz attempts, scores and results.</p>
+                  </div>
+                  <span className="task-count">
+                    {visibleQuizAttempts.length} Attempts
+                  </span>
+                </div>
+
+                {quizAttemptsLoading ? (
+                  <div className="task-empty">
+                    <p>Loading quiz history...</p>
+                  </div>
+                ) : quizAttemptsError ? (
+                  <div className="task-empty">
+                    <h3>Unable to load quiz history</h3>
+                    <p>{quizAttemptsError}</p>
+                  </div>
+                ) : visibleQuizAttempts.length === 0 ? (
+                  <div className="task-empty">
+                    <h3>
+                      {historyClearedInSession
+                        ? "Quiz history cleared"
+                        : "No quiz attempts yet"}
+                    </h3>
+                    <p>
+                      {historyClearedInSession
+                        ? "Your previous quiz attempts are hidden from your view. Original results and answer reviews remain available to Admin and Teacher."
+                        : "Your completed quiz attempts will appear here."}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="task-grid">
+                    {visibleQuizAttempts.map((attempt) => (
+                      <article
+                        className="task-card submission-card submission-reviewed"
+                        key={attempt._id}
+                      >
+                        <div className="submission-card-header">
+                          <span className="submission-status-badge reviewed">
+                            <span className="status-dot"></span>
+                            Completed
+                          </span>
+                          <span className="submission-date">
+                            {formatDate(attempt.submittedAt || attempt.createdAt)}
+                          </span>
+                        </div>
+
+                        <div className="submission-card-title">
+                          <h3>{attempt.quiz?.title || "Quiz"}</h3>
+                          <p>Quiz Attempt</p>
+                        </div>
+
+                        <div className="task-meta">
+                          <span>Domain: {attempt.quiz?.domain?.name || "Not available"}</span>
+                          <span>
+                            Difficulty: {attempt.quiz?.difficulty || "Not available"}
+                          </span>
+                        </div>
+
+                        <div className="task-detail-panel">
+                          <h4>Your Result</h4>
+                          <p>
+                            <strong>Marks:</strong> {attempt.obtainedMarks ?? 0}/
+                            {attempt.totalMarks ?? 0}
+                          </p>
+                          <p>
+                            <strong>Percentage:</strong> {attempt.percentage ?? 0}%
+                          </p>
+                        </div>
+
+                        {attempt.answerReview?.length > 0 ? (
+                          <div className="task-detail-panel">
+                            <h4>Answer Review</h4>
+                            {attempt.answerReview.map((answer, index) => (
+                              <div key={index}>
+                                <p>
+                                  <strong>
+                                    Q{index + 1}. {answer.questionText}
+                                  </strong>
+                                </p>
+                                <p>
+                                  Your answer:{" "}
+                                  {answer.selectedOption >= 0
+                                    ? answer.options?.[answer.selectedOption]
+                                    : "Not answered"}
+                                </p>
+                                <p>
+                                  Correct answer:{" "}
+                                  {answer.options?.[answer.correctAnswer] ||
+                                    "Not available"}
+                                </p>
+                                <p>
+                                  {answer.isCorrect ? "Correct" : "Incorrect"} ·{" "}
+                                  {answer.obtainedMarks ?? 0}/{answer.marks ?? 0} marks
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="submission-message">
+                            Detailed answer review is unavailable for this attempt.
+                          </p>
+                        )}
+                      </article>
+                    ))}
+                  </div>
+                )}
+
+                <div className="section-heading" style={{ marginTop: "35px" }}>
+                  <div>
+                    <span className="section-eyebrow">Task Records</span>
+                    <h2>Task Submissions</h2>
+                    <p>View your previous submissions, marks and teacher feedback.</p>
                   </div>
                 </div>
 
                 {visibleHistorySubmissions.length === 0 ? (
                   <div className="task-empty">
-                    <h3>{historyClearedInSession ? "Submission history cleared" : "No submission history yet"}</h3>
-                    <p>{historyClearedInSession ? "Your records are hidden in this session. The original database records remain unchanged and can still be accessed by Admin and Teacher." : "Your submitted tasks will appear here."}</p>
+                    <h3>
+                      {historyClearedInSession
+                        ? "Submission history cleared"
+                        : "No submission history yet"}
+                    </h3>
+                    <p>
+                      {historyClearedInSession
+                        ? "Your previous submissions are hidden from your view. Original submissions, marks, feedback and uploaded files remain unchanged and can still be accessed by Admin and Teacher."
+                        : "Your submitted tasks will appear here."}
+                    </p>
                   </div>
                 ) : (
                   <div className="task-grid">
