@@ -4,8 +4,9 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
 import "./Quiz.css";
+import API_BASE_URL from "../api.js";
 
-const API = "http://localhost:5000";
+const API = API_BASE_URL;
 const STUDENTS_PER_PAGE = 5;
 
 const emptyQuestion = () => ({

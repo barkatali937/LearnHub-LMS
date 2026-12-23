@@ -4,6 +4,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
 import { useTheme } from "../context/ThemeContext.jsx";
 import Quizzes from "./Quizzes.jsx";
+import API_BASE_URL from "../api.js";
 
 function Dashboard({ role }) {
   const { user, token, logout } = useAuth();
@@ -178,7 +179,7 @@ function Dashboard({ role }) {
 
   const fetchTeacherTasks = async () => {
     try {
-      const response = await fetch("http://localhost:5000/api/tasks", {
+      const response = await fetch(`${API_BASE_URL}/api/tasks`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -231,8 +232,8 @@ function Dashboard({ role }) {
     try {
       const response = await fetch(
         editingDomainId
-          ? `http://localhost:5000/api/domains/${editingDomainId}`
-          : "http://localhost:5000/api/domains",
+          ? `${API_BASE_URL}/api/domains/${editingDomainId}`
+          : `${API_BASE_URL}/api/domains`,
         {
           method: editingDomainId ? "PUT" : "POST",
           headers: {
@@ -245,7 +246,7 @@ function Dashboard({ role }) {
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || "Unable to save domain.");
 
-      const refreshed = await fetch("http://localhost:5000/api/domains", {
+      const refreshed = await fetch(`${API_BASE_URL}/api/domains`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const refreshedResult = await refreshed.json();
@@ -283,7 +284,7 @@ function Dashboard({ role }) {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/domains/${domain._id}`,
+        `${API_BASE_URL}/api/domains/${domain._id}`,
         {
           method: "DELETE",
           headers: { Authorization: `Bearer ${token}` },
@@ -364,8 +365,8 @@ function Dashboard({ role }) {
       const isEditing = Boolean(editingTaskId);
 
       const url = isEditing
-        ? `http://localhost:5000/api/tasks/${editingTaskId}`
-        : "http://localhost:5000/api/tasks";
+        ? `${API_BASE_URL}/api/tasks/${editingTaskId}`
+        : `${API_BASE_URL}/api/tasks`;
 
       const response = await fetch(url, {
         method: isEditing ? "PUT" : "POST",
@@ -442,7 +443,7 @@ function Dashboard({ role }) {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/tasks/${taskId}`,
+        `${API_BASE_URL}/api/tasks/${taskId}`,
         {
           method: "DELETE",
           headers: {
@@ -491,7 +492,7 @@ function Dashboard({ role }) {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/tasks/${taskId}`,
+        `${API_BASE_URL}/api/tasks/${taskId}`,
         {
           method: "DELETE",
           headers: {
@@ -545,7 +546,7 @@ function Dashboard({ role }) {
 
     try {
       const response = await fetch(
-        "http://localhost:5000/api/auth/create-teacher",
+        `${API_BASE_URL}/api/auth/create-teacher`,
         {
           method: "POST",
           headers: {
@@ -577,7 +578,7 @@ function Dashboard({ role }) {
       setTeacherPassword("");
 
       const usersResponse = await fetch(
-        "http://localhost:5000/api/auth/users",
+        `${API_BASE_URL}/api/auth/users`,
         {
           headers: { Authorization: `Bearer ${token}` },
         }
@@ -608,7 +609,7 @@ function Dashboard({ role }) {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/auth/users/${targetUser._id}/status`,
+        `${API_BASE_URL}/api/auth/users/${targetUser._id}/status`,
         {
           method: "PUT",
           headers: {
@@ -668,7 +669,7 @@ function Dashboard({ role }) {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/auth/users/${deleteTarget._id}`,
+        `${API_BASE_URL}/api/auth/users/${deleteTarget._id}`,
         {
           method: "DELETE",
           headers: {
@@ -736,7 +737,7 @@ function Dashboard({ role }) {
     setSubmissionMessage("");
 
     try {
-      const response = await fetch("http://localhost:5000/api/submissions", {
+      const response = await fetch(`${API_BASE_URL}/api/submissions`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
         body: formData,
@@ -768,7 +769,7 @@ function Dashboard({ role }) {
 
   const fetchStudentSubmissions = async () => {
     try {
-      const response = await fetch("http://localhost:5000/api/submissions", {
+      const response = await fetch(`${API_BASE_URL}/api/submissions`, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
@@ -792,7 +793,7 @@ function Dashboard({ role }) {
 
     try {
       setNotificationsLoading(true);
-      const response = await fetch("http://localhost:5000/api/notifications", {
+      const response = await fetch(`${API_BASE_URL}/api/notifications`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const result = await response.json();
@@ -899,7 +900,7 @@ function Dashboard({ role }) {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/notifications/${notificationId}/read`,
+        `${API_BASE_URL}/api/notifications/${notificationId}/read`,
         {
           method: "PUT",
           headers: { Authorization: `Bearer ${token}` },
@@ -928,7 +929,7 @@ function Dashboard({ role }) {
 
     try {
       const response = await fetch(
-        "http://localhost:5000/api/notifications/read-all",
+        `${API_BASE_URL}/api/notifications/read-all`,
         {
           method: "PUT",
           headers: { Authorization: `Bearer ${token}` },
@@ -964,7 +965,7 @@ function Dashboard({ role }) {
       setNotificationDeleteId(id);
 
       const response = await fetch(
-        `http://localhost:5000/api/notifications/${id}`,
+        `${API_BASE_URL}/api/notifications/${id}`,
         {
           method: "DELETE",
           headers: {
@@ -1004,7 +1005,7 @@ function Dashboard({ role }) {
       setClearingNotifications(true);
 
       const response = await fetch(
-        "http://localhost:5000/api/notifications/clear-all",
+        `${API_BASE_URL}/api/notifications/clear-all`,
         {
           method: "DELETE",
           headers: {
@@ -1058,7 +1059,7 @@ function Dashboard({ role }) {
       setError("");
 
       try {
-        const taskResponse = await fetch("http://localhost:5000/api/tasks", {
+        const taskResponse = await fetch(`${API_BASE_URL}/api/tasks`, {
           headers: { Authorization: `Bearer ${token}` },
         });
 
@@ -1070,7 +1071,7 @@ function Dashboard({ role }) {
 
         setTasks(taskResult.tasks || []);
 
-        const domainResponse = await fetch("http://localhost:5000/api/domains", {
+        const domainResponse = await fetch(`${API_BASE_URL}/api/domains`, {
           headers: { Authorization: `Bearer ${token}` },
         });
 
@@ -1101,12 +1102,12 @@ function Dashboard({ role }) {
 
       try {
         const [taskResponse, domainResponse] = await Promise.all([
-          fetch("http://localhost:5000/api/tasks", {
+          fetch(`${API_BASE_URL}/api/tasks`, {
             headers: {
               Authorization: `Bearer ${token}`,
             },
           }),
-          fetch("http://localhost:5000/api/domains", {
+          fetch(`${API_BASE_URL}/api/domains`, {
             headers: {
               Authorization: `Bearer ${token}`,
             },
@@ -1145,10 +1146,10 @@ function Dashboard({ role }) {
 
       try {
         const [taskResponse, domainResponse] = await Promise.all([
-          fetch("http://localhost:5000/api/tasks", {
+          fetch(`${API_BASE_URL}/api/tasks`, {
             headers: { Authorization: `Bearer ${token}` },
           }),
-          fetch("http://localhost:5000/api/domains", {
+          fetch(`${API_BASE_URL}/api/domains`, {
             headers: { Authorization: `Bearer ${token}` },
           }),
         ]);
@@ -1184,7 +1185,7 @@ function Dashboard({ role }) {
       setReviewError("");
 
       try {
-        const response = await fetch("http://localhost:5000/api/submissions", {
+        const response = await fetch(`${API_BASE_URL}/api/submissions`, {
           headers: { Authorization: `Bearer ${token}` },
         });
 
@@ -1215,7 +1216,7 @@ function Dashboard({ role }) {
 
       try {
         const response = await fetch(
-          "http://localhost:5000/api/quizzes/attempts/all",
+          `${API_BASE_URL}/api/quizzes/attempts/all`,
           {
             headers: {
               Authorization: `Bearer ${token}`,
@@ -1250,7 +1251,7 @@ function Dashboard({ role }) {
   const fetchQuizProgress = async () => {
     try {
       const response = await fetch(
-        "http://localhost:5000/api/quizzes/attempts/progress",
+        `${API_BASE_URL}/api/quizzes/attempts/progress`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -1281,7 +1282,7 @@ function Dashboard({ role }) {
       setUsersError("");
 
       try {
-        const response = await fetch("http://localhost:5000/api/auth/users", {
+        const response = await fetch(`${API_BASE_URL}/api/auth/users`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },
@@ -1376,7 +1377,7 @@ function Dashboard({ role }) {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/submissions/${selectedSubmission._id}/review`,
+        `${API_BASE_URL}/api/submissions/${selectedSubmission._id}/review`,
         {
           method: "PUT",
           headers: {
@@ -1694,7 +1695,7 @@ const highestQuizScore =
               <div className="sidebar-avatar">
                 {user?.profileImage ? (
                   <img
-                    src={`http://localhost:5000${user.profileImage}`}
+                    src={`${API_BASE_URL}${user.profileImage}`}
                     alt="Profile"
                   />
                 ) : (
@@ -1894,7 +1895,7 @@ const highestQuizScore =
                 <div className="topbar-avatar">
                   {user?.profileImage ? (
                     <img
-                      src={`http://localhost:5000${user.profileImage}`}
+                      src={`${API_BASE_URL}${user.profileImage}`}
                       alt="Profile"
                     />
                   ) : (
@@ -2410,7 +2411,7 @@ const highestQuizScore =
                                 <div className="managed-user-name">
                                   {item.profileImage ? (
                                     <img
-                                      src={`http://localhost:5000${item.profileImage}`}
+                                      src={`${API_BASE_URL}${item.profileImage}`}
                                       alt={item.name}
                                     />
                                   ) : (
@@ -2547,7 +2548,7 @@ const highestQuizScore =
                                 <div className="managed-user-name">
                                   {item.profileImage ? (
                                     <img
-                                      src={`http://localhost:5000${item.profileImage}`}
+                                      src={`${API_BASE_URL}${item.profileImage}`}
                                       alt={item.name}
                                     />
                                   ) : (
@@ -2641,7 +2642,7 @@ const highestQuizScore =
                       <div className="user-details-header">
                         {selectedTeacher.profileImage ? (
                           <img
-                            src={`http://localhost:5000${selectedTeacher.profileImage}`}
+                            src={`${API_BASE_URL}${selectedTeacher.profileImage}`}
                             alt={selectedTeacher.name}
                           />
                         ) : (
@@ -2738,7 +2739,7 @@ const highestQuizScore =
                               <td>
                                 <div className="managed-user-name">
                                   {item.profileImage ? (
-                                    <img src={`http://localhost:5000${item.profileImage}`} alt={item.name} />
+                                    <img src={`${API_BASE_URL}${item.profileImage}`} alt={item.name} />
                                   ) : (
                                     <span className="managed-user-avatar">{item.name?.charAt(0).toUpperCase()}</span>
                                   )}
@@ -2820,7 +2821,7 @@ const highestQuizScore =
                       <div className="user-details-header">
                         {selectedStudent.profileImage ? (
                           <img
-                            src={`http://localhost:5000${selectedStudent.profileImage}`}
+                            src={`${API_BASE_URL}${selectedStudent.profileImage}`}
                             alt={selectedStudent.name}
                           />
                         ) : (
@@ -3318,7 +3319,7 @@ const highestQuizScore =
 
                                   <div className="submission-file-actions">
                                     <a
-                                      href={`http://localhost:5000/uploads/${encodeURIComponent(
+                                      href={`${API_BASE_URL}/uploads/${encodeURIComponent(
                                         submission.file.split(/[\\/]/).pop()
                                       )}`}
                                       target="_blank"
@@ -3329,7 +3330,7 @@ const highestQuizScore =
                                     </a>
 
                                     <a
-                                      href={`http://localhost:5000/uploads/${encodeURIComponent(
+                                      href={`${API_BASE_URL}/uploads/${encodeURIComponent(
                                         submission.file.split(/[\\/]/).pop()
                                       )}`}
                                       download
@@ -3783,7 +3784,7 @@ const highestQuizScore =
                         setClearingHistory(true);
                         try {
                           const response = await fetch(
-                            "http://localhost:5000/api/submissions/history",
+                            `${API_BASE_URL}/api/submissions/history`,
                             {
                               method: "DELETE",
                               headers: {
@@ -4042,7 +4043,7 @@ const highestQuizScore =
 
                               <div className="submission-file-actions">
                                 <a
-                                  href={`http://localhost:5000/uploads/${encodeURIComponent(
+                                  href={`${API_BASE_URL}/uploads/${encodeURIComponent(
                                     submission.file.split(/[\\/]/).pop()
                                   )}`}
                                   target="_blank"
@@ -4053,7 +4054,7 @@ const highestQuizScore =
                                 </a>
 
                                 <a
-                                  href={`http://localhost:5000/uploads/${encodeURIComponent(
+                                  href={`${API_BASE_URL}/uploads/${encodeURIComponent(
                                     submission.file.split(/[\\/]/).pop()
                                   )}`}
                                   download

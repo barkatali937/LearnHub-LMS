@@ -22,7 +22,20 @@ const app = express();
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const uploadDirectory = path.resolve(currentDir, "uploads");
 
-app.use(cors({ origin: "http://localhost:5173" }));
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (
+        !origin ||
+        /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}):5173$/.test(origin)
+      ) {
+        callback(null, true);
+      } else {
+        callback(new Error("Not allowed by CORS"));
+      }
+    },
+  })
+);
 app.use(express.json());
 
 // Serve uploaded files from backend/uploads

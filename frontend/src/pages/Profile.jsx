@@ -3,8 +3,9 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
+import API_BASE_URL from "../api.js";
 
-const API = "http://localhost:5000";
+const API = API_BASE_URL;
 
 function Profile() {
   const { user, token, login } = useAuth();

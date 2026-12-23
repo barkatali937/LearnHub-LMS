@@ -10,12 +10,13 @@ import { ToastProvider } from "./context/ToastContext.jsx";
 import { ThemeProvider } from "./context/ThemeContext.jsx";
 import Quizzes from "./pages/Quizzes.jsx";
 import QuizAttempt from "./pages/QuizAttempt.jsx";
+import API_BASE_URL from "./api.js";
 
 function Home() {
   const [apiStatus, setApiStatus] = useState("Checking backend...");
 
   useEffect(() => {
-    fetch("http://localhost:5000/api/health")
+    fetch(`${API_BASE_URL}/api/health`)
       .then((res) => res.json())
       .then((data) => setApiStatus(`${data.service}: ${data.status}`))
       .catch(() => setApiStatus("Backend not connected"));

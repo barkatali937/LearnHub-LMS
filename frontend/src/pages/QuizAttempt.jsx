@@ -3,8 +3,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import "./Quiz.css";
+import API_BASE_URL from "../api.js";
 
-const API = "http://localhost:5000";
+const API = API_BASE_URL;
 
 function QuizAttempt() {
   const { id } = useParams();
