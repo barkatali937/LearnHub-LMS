@@ -4610,3 +4610,8 @@ main.profile-page {
   background: #3b82f6 !important;
 }
 
+:root[data-theme="dark"] .dashboard-page .student-tasks .available-task-card .task-meta span {
+  background: #1e293b !important;
+  border-color: #334155 !important;
+  color: #cbd5e1 !important;
+}

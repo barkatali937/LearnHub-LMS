@@ -3,6 +3,8 @@ import mongoose from "mongoose";
 import Quiz from "../models/Quiz.js";
 import QuizAttempt from "../models/QuizAttempt.js";
 import Domain from "../models/Domain.js";
+import User from "../models/User.js";
+import Notification from "../models/Notification.js";
 
 // Validate quiz data
 const validateQuizData = async (data) => {
@@ -210,7 +212,6 @@ const finalizeExpiredAttempts = async (quiz, attempts) => {
   const now = new Date();
 
   for (const attempt of attempts) {
-    // Recheck status and expiry before finalizing.
     if (
       attempt.status !== "in-progress" ||
       !attempt.expiresAt ||
@@ -250,6 +251,30 @@ export const createQuiz = async (req, res) => {
       createdBy: req.user.id,
     });
 
+    if (quiz.isActive !== false) {
+      try {
+        const recipients = await User.find({
+          role: { $in: ["student", "admin"] },
+        }).select("_id");
+
+        if (recipients.length > 0) {
+          await Notification.insertMany(
+            recipients.map((user) => ({
+              recipient: user._id,
+              title: "New Quiz Available",
+              message: `A new quiz "${quiz.title}" is now available.`,
+              relatedQuiz: quiz._id,
+            }))
+          );
+        }
+      } catch (notificationError) {
+        console.error(
+          "New quiz notification error:",
+          notificationError.message
+        );
+      }
+    }
+
     return res.status(201).json({
       message: "Quiz created successfully.",
       quiz,
@@ -266,12 +291,14 @@ export const createQuiz = async (req, res) => {
 // Get All Quizzes
 export const getAllQuizzes = async (req, res) => {
   try {
-    let filter = {};
+    let filter = {
+      isDeleted: { $ne: true },
+    };
 
     if (req.user.role === "student") {
-      filter = { isActive: true };
+      filter.isActive = true;
     } else if (req.user.role === "teacher") {
-      filter = { createdBy: req.user.id };
+      filter.createdBy = req.user.id;
     }
 
     const quizzes = await Quiz.find(filter)
@@ -312,7 +339,7 @@ export const getQuizById = async (req, res) => {
       .populate("domain", "name")
       .populate("createdBy", "name email");
 
-    if (!quiz) {
+    if (!quiz || quiz.isDeleted) {
       return res.status(404).json({
         message: "Quiz not found.",
       });
@@ -361,7 +388,7 @@ export const updateQuiz = async (req, res) => {
 
     const quiz = await Quiz.findById(id);
 
-    if (!quiz) {
+    if (!quiz || quiz.isDeleted) {
       return res.status(404).json({
         message: "Quiz not found.",
       });
@@ -376,6 +403,75 @@ export const updateQuiz = async (req, res) => {
       });
     }
 
+    const wasActive = quiz.isActive;
+
+    // Send notifications according to the actor's role.
+    // Admin action: Students + quiz creator Teacher.
+    // Teacher action: Students + Admins.
+    // The actor must never receive their own notification.
+    const sendQuizNotification = async (title, message) => {
+      try {
+        const actorId = req.user.id;
+        let recipients = [];
+
+        // Students receive quiz update/deactivation notifications.
+        const students = await User.find({
+          role: "student",
+          _id: { $ne: actorId },
+        }).select("_id");
+
+        recipients.push(...students);
+
+        if (req.user.role === "admin") {
+          const creatorTeacher = await User.findOne({
+            _id: quiz.createdBy,
+            role: "teacher",
+          }).select("_id");
+
+          if (
+            creatorTeacher &&
+            creatorTeacher._id.toString() !== actorId.toString()
+          ) {
+            recipients.push(creatorTeacher);
+          }
+        } else if (req.user.role === "teacher") {
+          // When Teacher updates their own quiz, notify Admins.
+          const admins = await User.find({
+            role: "admin",
+            _id: { $ne: actorId },
+          }).select("_id");
+
+          recipients.push(...admins);
+        }
+
+        // Remove duplicate recipients.
+        const uniqueRecipients = [
+          ...new Map(
+            recipients.map((user) => [
+              user._id.toString(),
+              user,
+            ])
+          ).values(),
+        ];
+
+        if (uniqueRecipients.length > 0) {
+          await Notification.insertMany(
+            uniqueRecipients.map((user) => ({
+              recipient: user._id,
+              title,
+              message,
+              relatedQuiz: quiz._id,
+            }))
+          );
+        }
+      } catch (notificationError) {
+        console.error(
+          "Quiz notification error:",
+          notificationError.message
+        );
+      }
+    };
+
     // Allow status-only updates for Activate / Deactivate.
     const isStatusOnlyUpdate =
       Object.keys(req.body).length === 1 &&
@@ -385,6 +481,18 @@ export const updateQuiz = async (req, res) => {
       quiz.isActive = req.body.isActive;
       await quiz.save();
 
+      if (wasActive && !quiz.isActive) {
+        await sendQuizNotification(
+          "Quiz Deactivated",
+          `The quiz "${quiz.title}" has been deactivated.`
+        );
+      } else if (!wasActive && quiz.isActive) {
+        await sendQuizNotification(
+          "Quiz Activated",
+          `The quiz "${quiz.title}" is now available.`
+        );
+      }
+
       return res.status(200).json({
         message: quiz.isActive
           ? "Quiz activated successfully."
@@ -393,7 +501,6 @@ export const updateQuiz = async (req, res) => {
       });
     }
 
-    // Find attempts whose timers have expired.
     const now = new Date();
 
     const expiredAttempts = await QuizAttempt.find({
@@ -402,12 +509,10 @@ export const updateQuiz = async (req, res) => {
       expiresAt: { $lte: now },
     });
 
-    // Automatically submit expired attempts before editing.
     if (expiredAttempts.length > 0) {
       await finalizeExpiredAttempts(quiz, expiredAttempts);
     }
 
-    // Only attempts with remaining time should block editing.
     const activeAttempt = await QuizAttempt.findOne({
       quiz: id,
       status: "in-progress",
@@ -441,6 +546,18 @@ export const updateQuiz = async (req, res) => {
 
     await quiz.save();
 
+    if (wasActive && !quiz.isActive) {
+      await sendQuizNotification(
+        "Quiz Deactivated",
+        `The quiz "${quiz.title}" has been deactivated.`
+      );
+    } else {
+      await sendQuizNotification(
+        "Quiz Updated",
+        `The quiz "${quiz.title}" has been updated.`
+      );
+    }
+
     return res.status(200).json({
       message: "Quiz updated successfully.",
       quiz,
@@ -454,7 +571,7 @@ export const updateQuiz = async (req, res) => {
   }
 };
 
-// Delete Quiz (Soft Delete)
+// Delete Quiz (Soft Delete - preserve student progress)
 export const deleteQuiz = async (req, res) => {
   try {
     const { id } = req.params;
@@ -467,9 +584,9 @@ export const deleteQuiz = async (req, res) => {
 
     const quiz = await Quiz.findById(id);
 
-    if (!quiz) {
+    if (!quiz || quiz.isDeleted) {
       return res.status(404).json({
-        message: "Quiz not found.",
+        message: "Quiz not found or already deleted.",
       });
     }
 
@@ -482,13 +599,38 @@ export const deleteQuiz = async (req, res) => {
       });
     }
 
-    // Preserve quiz and attempts for historical results.
+    // Preserve the quiz document and all existing attempts.
+    quiz.isDeleted = true;
     quiz.isActive = false;
+
     await quiz.save();
+
+    // Notify students and admins about deletion.
+    try {
+      const recipients = await User.find({
+        role: { $in: ["student", "admin"] },
+      }).select("_id");
+
+      if (recipients.length > 0) {
+        await Notification.insertMany(
+          recipients.map((user) => ({
+            recipient: user._id,
+            title: "Quiz Deleted",
+            message: `The quiz "${quiz.title}" has been deleted.`,
+            relatedQuiz: quiz._id,
+          }))
+        );
+      }
+    } catch (notificationError) {
+      console.error(
+        "Quiz deletion notification error:",
+        notificationError.message
+      );
+    }
 
     return res.status(200).json({
       message:
-        "Quiz deactivated successfully. Previous attempts have been preserved.",
+        "Quiz deleted successfully. Previous student attempts and progress have been preserved.",
     });
   } catch (error) {
     console.error("Delete quiz error:", error.message);
@@ -520,13 +662,12 @@ export const startQuiz = async (req, res) => {
       .populate("domain", "name")
       .populate("createdBy", "name");
 
-    if (!quiz || !quiz.isActive) {
+    if (!quiz || !quiz.isActive || quiz.isDeleted) {
       return res.status(404).json({
         message: "Quiz is not available.",
       });
     }
 
-    // Find an existing unfinished attempt.
     const existingActiveAttempt = await QuizAttempt.findOne({
       quiz: id,
       student: req.user.id,
@@ -536,7 +677,6 @@ export const startQuiz = async (req, res) => {
     if (existingActiveAttempt) {
       const now = new Date();
 
-      // If timer is still running, resume the same attempt.
       if (
         existingActiveAttempt.expiresAt &&
         now < existingActiveAttempt.expiresAt
@@ -550,7 +690,6 @@ export const startQuiz = async (req, res) => {
         });
       }
 
-      // Timer expired: automatically submit the old attempt.
       const savedAnswers = getSavedAnswers(
         existingActiveAttempt,
         quiz.questions.length
@@ -564,7 +703,6 @@ export const startQuiz = async (req, res) => {
         true
       );
 
-      // If retakes are disabled, preserve the result and stop here.
       if (!quiz.allowRetakes) {
         return res.status(409).json({
           message:
@@ -573,11 +711,8 @@ export const startQuiz = async (req, res) => {
           result: expiredResult,
         });
       }
-
-      // If retakes are enabled, continue below and create a new attempt.
     }
 
-    // Check previous submitted attempts when retakes are disabled.
     if (!quiz.allowRetakes) {
       const previousAttempt = await QuizAttempt.findOne({
         quiz: id,
@@ -650,6 +785,8 @@ export const submitQuiz = async (req, res) => {
       });
     }
 
+    // Do not reject a deleted quiz here:
+    // existing in-progress attempts must still be submittable.
     const quiz = await Quiz.findById(id);
 
     if (!quiz) {
@@ -696,8 +833,6 @@ export const submitQuiz = async (req, res) => {
       submittedAnswers.set(questionIndex, selectedOption);
     }
 
-    // Before expiry, all questions must be answered.
-    // After expiry, unanswered questions are marked incorrect.
     if (!isExpired && submittedAnswers.size !== quiz.questions.length) {
       return res.status(400).json({
         message: "Please answer all questions before submitting.",
@@ -711,6 +846,50 @@ export const submitQuiz = async (req, res) => {
       now,
       isExpired
     );
+
+    try {
+      const student = await User.findById(req.user.id).select("name");
+      const admins = await User.find({
+        role: "admin",
+      }).select("_id");
+
+      const recipients = [
+        { _id: quiz.createdBy },
+        ...admins,
+      ];
+
+      const uniqueRecipients = [
+        ...new Map(
+          recipients.map((user) => [
+            user._id.toString(),
+            user,
+          ])
+        ).values(),
+      ];
+
+      const score = result.obtainedMarks;
+      const total = result.totalMarks;
+      const percentage = result.percentage;
+
+      const submittedAt = new Date().toLocaleString("en-IN", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      });
+
+      await Notification.insertMany(
+        uniqueRecipients.map((user) => ({
+          recipient: user._id,
+          title: "Student Submitted Quiz",
+          message: `${student?.name || "A student"} submitted "${quiz.title}". Score: ${score}/${total} (${percentage}%). Submitted on: ${submittedAt}.`,
+          relatedQuiz: quiz._id,
+        }))
+      );
+    } catch (notificationError) {
+      console.error(
+        "Quiz submission notification error:",
+        notificationError.message
+      );
+    }
 
     return res.status(200).json({
       message: isExpired
@@ -742,14 +921,13 @@ export const getQuizAttempts = async (req, res) => {
 
     if (req.user.role === "student") {
       filter.student = req.user.id;
-
-      // Hide cleared quiz attempts only from the student's view.
       filter.hiddenFromStudent = { $ne: true };
 
       if (id) {
         filter.quiz = id;
       }
     } else if (req.user.role === "teacher") {
+      // Include deleted quizzes so teachers retain historical access.
       const teacherQuizzes = await Quiz.find({
         createdBy: req.user.id,
       }).select("_id");
@@ -771,16 +949,17 @@ export const getQuizAttempts = async (req, res) => {
     }
 
     const attempts = await QuizAttempt.find(filter)
-  .populate("student", "name email")
-  .populate({
-    path: "quiz",
-    select: "title domain difficulty",
-    populate: {
-      path: "domain",
-      select: "name",
-    },
-  })
-  .sort({ createdAt: -1 });
+      .populate("student", "name email")
+      .populate({
+        path: "quiz",
+        select: "title domain difficulty",
+        populate: {
+          path: "domain",
+          select: "name",
+        },
+      })
+      .sort({ createdAt: -1 });
+
     return res.status(200).json({
       count: attempts.length,
       attempts,
@@ -790,6 +969,37 @@ export const getQuizAttempts = async (req, res) => {
 
     return res.status(500).json({
       message: "Server error while fetching quiz attempts.",
+    });
+  }
+};
+
+// Get Student Quiz Progress (includes cleared history)
+export const getStudentQuizProgress = async (req, res) => {
+  try {
+    const attempts = await QuizAttempt.find({
+      student: req.user.id,
+      status: "submitted",
+    })
+      .select("quiz percentage status createdAt")
+      .populate({
+        path: "quiz",
+        select: "title domain difficulty",
+        populate: {
+          path: "domain",
+          select: "name",
+        },
+      })
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      count: attempts.length,
+      attempts,
+    });
+  } catch (error) {
+    console.error("Get student quiz progress error:", error.message);
+
+    return res.status(500).json({
+      message: "Server error while fetching quiz progress.",
     });
   }
 };

@@ -95,6 +95,7 @@ function Dashboard({ role }) {
   const [quizAttempts, setQuizAttempts] = useState([]);
   const [quizAttemptsLoading, setQuizAttemptsLoading] = useState(false);
   const [quizAttemptsError, setQuizAttemptsError] = useState("");
+  const [quizAttemptsForProgress, setQuizAttemptsForProgress] = useState([]);
   const [clearingHistory, setClearingHistory] = useState(false);
 
   const dashboardData = {
@@ -849,28 +850,36 @@ function Dashboard({ role }) {
   };
 
   const getNotificationTarget = (notification) => {
-    const title = (notification?.title || "").toLowerCase();
+  const title = (notification?.title || "").toLowerCase();
 
-    if (title.includes("student registered")) {
-      return "manage-students";
-    }
+  // Student Registration
+  if (title.includes("student registered")) {
+    return "manage-students";
+  }
 
-    if (
-      title.includes("submission") ||
-      title.includes("resubmission") ||
-      title.includes("resubmitted")
-    ) {
-      return role === "student" ? "progress" : "submissions";
-    }
+  // Quiz Notifications
+  if (title.includes("quiz")) {
+  return "quizzes";
+}
 
-    if (title.includes("task")) {
-      if (role === "student") return "tasks";
-      if (role === "teacher") return "my-created-tasks";
-      return "manage-admin-tasks";
-    }
+  // Submission Notifications
+  if (
+    title.includes("submission") ||
+    title.includes("resubmission") ||
+    title.includes("resubmitted")
+  ) {
+    return role === "student" ? "progress" : "submissions";
+  }
 
-    return role === "student" ? "progress" : "overview";
-  };
+  // Task Notifications
+  if (title.includes("task")) {
+    if (role === "student") return "tasks";
+    if (role === "teacher") return "my-created-tasks";
+    return "manage-admin-tasks";
+  }
+
+  return role === "student" ? "progress" : "overview";
+};
 
   const openNotificationTarget = (target) => {
     setNotificationsOpen(false);
@@ -1197,16 +1206,51 @@ function Dashboard({ role }) {
   }, [role, token]);
 
 
-useEffect(() => {
+  useEffect(() => {
+    if (role !== "student" || !token) return;
+
+    const fetchQuizAttempts = async () => {
+      setQuizAttemptsLoading(true);
+      setQuizAttemptsError("");
+
+      try {
+        const response = await fetch(
+          "http://localhost:5000/api/quizzes/attempts/all",
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            result.message || "Unable to load quiz results."
+          );
+        }
+
+        setQuizAttempts(result.attempts || []);
+      } catch (err) {
+        setQuizAttemptsError(
+          err.message || "Unable to load quiz results."
+        );
+      } finally {
+        setQuizAttemptsLoading(false);
+      }
+    };
+
+    fetchQuizAttempts();
+  }, [role, token]);
+
+  useEffect(() => {
   if (role !== "student" || !token) return;
 
-  const fetchQuizAttempts = async () => {
-    setQuizAttemptsLoading(true);
-    setQuizAttemptsError("");
-
+  const fetchQuizProgress = async () => {
     try {
       const response = await fetch(
-        "http://localhost:5000/api/quizzes/attempts/all",
+        "http://localhost:5000/api/quizzes/attempts/progress",
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -1217,24 +1261,17 @@ useEffect(() => {
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          result.message || "Unable to load quiz results."
-        );
+        throw new Error(result.message || "Unable to load quiz progress.");
       }
 
-      setQuizAttempts(result.attempts || []);
+      setQuizAttemptsForProgress(result.attempts || []);
     } catch (err) {
-      setQuizAttemptsError(
-        err.message || "Unable to load quiz results."
-      );
-    } finally {
-      setQuizAttemptsLoading(false);
+      console.error("Quiz progress error:", err.message);
     }
   };
 
-  fetchQuizAttempts();
+  fetchQuizProgress();
 }, [role, token]);
-
 
   useEffect(() => {
     const fetchUsers = async () => {
@@ -1532,6 +1569,31 @@ useEffect(() => {
     return { level, total: levelTasks.length, submitted };
   });
 
+  const submittedQuizAttempts = quizAttemptsForProgress.filter(
+  (attempt) => attempt.status === "submitted"
+);
+
+const quizzesAttempted = submittedQuizAttempts.length;
+
+const averageQuizScore =
+  quizzesAttempted > 0
+    ? Math.round(
+        submittedQuizAttempts.reduce(
+          (total, attempt) => total + Number(attempt.percentage || 0),
+          0
+        ) / quizzesAttempted
+      )
+    : 0;
+
+const highestQuizScore =
+  quizzesAttempted > 0
+    ? Math.max(
+        ...submittedQuizAttempts.map((attempt) =>
+          Number(attempt.percentage || 0)
+        )
+      )
+    : 0;
+
   const studentPerformance = Object.values(
     submissions.reduce((result, submission) => {
       const studentId = submission.student?._id || submission.student;
@@ -1600,29 +1662,28 @@ useEffect(() => {
 
           <nav className="sidebar-navigation">
             {navigationItems[role].map((item) => (
-              
-<a
-  href={`#${item.target}`}
-  className={`sidebar-nav-link ${
-    activeMenu === item.target ? "active" : ""
-  }`}
-  key={item.target}
-  onClick={(e) => {
-    if (item.target === "quizzes") {
-      e.preventDefault();
-      setActiveMenu("quizzes");
-      document.getElementById("quizzes")?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    } else {
-      setActiveMenu(item.target);
-    }
-  }}
->
-  <span className="sidebar-nav-icon">{item.icon}</span>
-  {item.label}
-</a>
+
+              <a
+                href={`#${item.target}`}
+                className={`sidebar-nav-link ${activeMenu === item.target ? "active" : ""
+                  }`}
+                key={item.target}
+                onClick={(e) => {
+                  if (item.target === "quizzes") {
+                    e.preventDefault();
+                    setActiveMenu("quizzes");
+                    document.getElementById("quizzes")?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "start",
+                    });
+                  } else {
+                    setActiveMenu(item.target);
+                  }
+                }}
+              >
+                <span className="sidebar-nav-icon">{item.icon}</span>
+                {item.label}
+              </a>
 
             ))}
           </nav>
@@ -1853,7 +1914,7 @@ useEffect(() => {
             <section className="dashboard-welcome" id="overview">
               <div>
                 <span className="welcome-eyebrow">YOUR LEARNING SPACE</span>
-                <h1>Welcome back, {user?.name?.split(" ")[0] || "User"}!</h1>
+                <h1>Welcome back, {user?.name?.split(" ")[0] || "User"} !</h1>
                 <p>{data.description}</p>
               </div>
               <div className="welcome-decoration">✦</div>
@@ -3432,6 +3493,35 @@ useEffect(() => {
                   </article>
                 </div>
 
+                <div className="task-grid progress-stats-grid">
+                  <article className="task-card progress-stat-card stat-blue">
+                    <div className="stat-card-top">
+                      <span className="stat-icon">📝</span>
+                      <span className="stat-label">QUIZZES ATTEMPTED</span>
+                    </div>
+                    <h2>{quizzesAttempted}</h2>
+                    <p>Total completed quiz attempts</p>
+                  </article>
+
+                  <article className="task-card progress-stat-card stat-green">
+                    <div className="stat-card-top">
+                      <span className="stat-icon">📊</span>
+                      <span className="stat-label">AVERAGE QUIZ SCORE</span>
+                    </div>
+                    <h2>{quizzesAttempted > 0 ? `${averageQuizScore}%` : "—"}</h2>
+                    <p>Your average quiz performance</p>
+                  </article>
+
+                  <article className="task-card progress-stat-card stat-purple">
+                    <div className="stat-card-top">
+                      <span className="stat-icon">🏆</span>
+                      <span className="stat-label">HIGHEST QUIZ SCORE</span>
+                    </div>
+                    <h2>{quizzesAttempted > 0 ? `${highestQuizScore}%` : "—"}</h2>
+                    <p>Your best quiz performance</p>
+                  </article>
+                </div>
+
                 <div className="task-card">
                   <h3>Level-wise Progress</h3>
                   {levelProgress.map((item) => (
@@ -3725,7 +3815,7 @@ useEffect(() => {
                           setHistoryClearedInSession(true);
                           showToast(
                             result.message ||
-                              "Submission History and Quiz Attempt History cleared from your view.",
+                            "Submission History and Quiz Attempt History cleared from your view.",
                             "success"
                           );
                         } catch (error) {

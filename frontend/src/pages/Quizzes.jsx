@@ -52,6 +52,9 @@ function Quizzes({ embedded = false }) {
     const [resultSearch, setResultSearch] = useState({});
     const [resultPages, setResultPages] = useState({});
 
+    const [deletingId, setDeletingId] = useState(null);
+
+
     const headers = {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
@@ -302,6 +305,74 @@ function Quizzes({ embedded = false }) {
             showToast(err.message || "Unable to update quiz status.", "error");
         } finally {
             setTogglingId(null);
+        }
+    };
+
+    const handleDelete = async (quiz) => {
+        const confirmed = window.confirm(
+            `Are you sure you want to delete "${quiz.title}"?\n\n` +
+            "This quiz will be removed from the quiz list.\n\n" +
+            "Existing student attempts, marks, feedback and progress will be preserved."
+        );
+
+        if (!confirmed) return;
+
+        try {
+            setDeletingId(quiz._id);
+
+            const response = await fetch(`${API}/api/quizzes/${quiz._id}`, {
+                method: "DELETE",
+                headers,
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || "Unable to delete quiz.");
+            }
+
+            // Remove the deleted quiz from the current list.
+            setQuizzes((current) =>
+                current.filter((item) => item._id !== quiz._id)
+            );
+
+            // Clear its locally displayed results.
+            setResults((current) => {
+                const updated = { ...current };
+                delete updated[quiz._id];
+                return updated;
+            });
+
+            setExpandedStudents((current) => {
+                const updated = { ...current };
+                delete updated[quiz._id];
+                return updated;
+            });
+
+            setResultSearch((current) => {
+                const updated = { ...current };
+                delete updated[quiz._id];
+                return updated;
+            });
+
+            setResultPages((current) => {
+                const updated = { ...current };
+                delete updated[quiz._id];
+                return updated;
+            });
+
+            if (editingId === quiz._id) {
+                resetForm();
+            }
+
+            showToast(
+                data.message || "Quiz deleted successfully.",
+                "success"
+            );
+        } catch (err) {
+            showToast(err.message || "Unable to delete quiz.", "error");
+        } finally {
+            setDeletingId(null);
         }
     };
 
@@ -935,6 +1006,15 @@ function Quizzes({ embedded = false }) {
                                                         : isResultsVisible
                                                             ? "Hide Results"
                                                             : "View Results"}
+                                                </button>
+
+                                                <button
+                                                    type="button"
+                                                    className="quiz-danger-btn"
+                                                    disabled={deletingId === quiz._id}
+                                                    onClick={() => handleDelete(quiz)}
+                                                >
+                                                    {deletingId === quiz._id ? "Deleting..." : "Delete"}
                                                 </button>
                                             </>
                                         )}

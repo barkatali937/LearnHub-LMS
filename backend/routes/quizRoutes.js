@@ -9,6 +9,7 @@ import {
   deleteQuiz,
   submitQuiz,
   getQuizAttempts,
+  getStudentQuizProgress,
   startQuiz,
 } from "../controllers/quizController.js";
 
@@ -70,6 +71,14 @@ router.get(
   protect,
   authorizeRoles("admin", "teacher", "student"),
   getQuizAttempts
+);
+
+// Get student quiz progress (includes cleared history)
+router.get(
+  "/attempts/progress",
+  protect,
+  authorizeRoles("student"),
+  getStudentQuizProgress
 );
 
 // Get attempts for a specific quiz

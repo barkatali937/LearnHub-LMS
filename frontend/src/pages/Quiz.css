@@ -2328,3 +2328,85 @@
 :root[data-theme="dark"] .quiz-card-creator .quiz-creator-label {
   color: #8493a8;
 }
+/* My Progress - Stats Card Spacing Fix */
+.progress-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  width: 100%;
+  margin: 24px 0;
+}
+
+.progress-stats-grid .progress-stat-card {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 22px;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.progress-stats-grid .stat-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.progress-stats-grid .stat-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.progress-stats-grid .progress-stat-card h2 {
+  margin: 18px 0 8px;
+}
+
+/* Tablet */
+@media (max-width: 900px) {
+  .progress-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+/* Mobile */
+@media (max-width: 600px) {
+  .progress-stats-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+}
+/* Quiz History Masonry Layout */
+.task-grid:has(.submission-reviewed) {
+  display: block !important;
+  column-count: 2;
+  column-gap: 20px;
+}
+
+.task-grid:has(.submission-reviewed) > .submission-reviewed {
+  display: inline-block !important;
+  width: 100% !important;
+  height: auto !important;
+  margin: 0 0 20px !important;
+  vertical-align: top;
+  break-inside: avoid;
+}
+
+@media (max-width: 700px) {
+  .task-grid:has(.submission-reviewed) {
+    column-count: 1;
+  }
+}
+/* Remove outer page look from Dashboard Quizzes section */
+.quiz-page.quiz-embedded {
+  min-height: auto !important;
+  height: auto !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
