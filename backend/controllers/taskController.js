@@ -189,6 +189,31 @@ export const updateTask = async (req, res) => {
 
     await task.save();
 
+    // Notify active students and admins when a teacher edits a task.
+    if (req.user.role === "teacher") {
+      try {
+        const recipients = await User.find({
+          role: { $in: ["student", "admin"] },
+          isActive: { $ne: false },
+        }).select("_id role");
+
+        if (recipients.length > 0) {
+          await Notification.insertMany(
+            recipients.map((recipient) => ({
+              recipient: recipient._id,
+              title: "Task Updated",
+              message: `Teacher updated the task "${task.title}".`,
+            }))
+          );
+        }
+      } catch (notificationError) {
+        console.error(
+          "Task update notification error:",
+          notificationError.message
+        );
+      }
+    }
+
     return res.status(200).json({
       message: "Task updated successfully.",
       task,
@@ -254,29 +279,56 @@ export const deleteTask = async (req, res) => {
     // Delete only the task. Submissions and uploaded files remain.
     await Task.findByIdAndDelete(id);
 
-    // Notify active admins when a teacher deletes a task.
-    if (req.user.role === "teacher") {
-      try {
-        const admins = await User.find({
-          role: "admin",
+    // Notify recipients according to who deleted the task.
+    try {
+      const recipients = [];
+
+      // Teacher deletes: notify active students and admins.
+      if (req.user.role === "teacher") {
+        const studentsAndAdmins = await User.find({
+          role: { $in: ["student", "admin"] },
           isActive: { $ne: false },
         }).select("_id");
 
-        if (admins.length > 0) {
-          await Notification.insertMany(
-            admins.map((admin) => ({
-              recipient: admin._id,
-              title: "Task Deleted",
-              message: `Teacher deleted the task "${task.title}".`,
-            }))
-          );
+        recipients.push(...studentsAndAdmins);
+      }
+
+      // Admin deletes: notify active students and the task's teacher.
+      if (req.user.role === "admin") {
+        const students = await User.find({
+          role: "student",
+          isActive: { $ne: false },
+        }).select("_id");
+
+        const taskTeacher = await User.findOne({
+          _id: task.teacher,
+          role: "teacher",
+          isActive: { $ne: false },
+        }).select("_id");
+
+        recipients.push(...students);
+
+        if (taskTeacher) {
+          recipients.push(taskTeacher);
         }
-      } catch (notificationError) {
-        console.error(
-          "Admin task deletion notification error:",
-          notificationError.message
+      }
+
+      if (recipients.length > 0) {
+        await Notification.insertMany(
+          recipients.map((recipient) => ({
+            recipient: recipient._id,
+            title: "Task Deleted",
+            message: `The task "${task.title}" has been deleted by ${
+              req.user.role === "admin" ? "Admin" : "Teacher"
+            }.`,
+          }))
         );
       }
+    } catch (notificationError) {
+      console.error(
+        "Task deletion notification error:",
+        notificationError.message
+      );
     }
 
     return res.status(200).json({

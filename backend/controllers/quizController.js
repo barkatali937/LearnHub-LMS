@@ -252,28 +252,36 @@ export const createQuiz = async (req, res) => {
     });
 
     if (quiz.isActive !== false) {
-      try {
-        const recipients = await User.find({
-          role: { $in: ["student", "admin"] },
-        }).select("_id");
+  try {
+    // Admin creates quiz: Students only.
+    // Teacher creates quiz: Students + Admins.
+    const recipientRoles =
+      req.user.role === "admin"
+        ? ["student"]
+        : ["student", "admin"];
 
-        if (recipients.length > 0) {
-          await Notification.insertMany(
-            recipients.map((user) => ({
-              recipient: user._id,
-              title: "New Quiz Available",
-              message: `A new quiz "${quiz.title}" is now available.`,
-              relatedQuiz: quiz._id,
-            }))
-          );
-        }
-      } catch (notificationError) {
-        console.error(
-          "New quiz notification error:",
-          notificationError.message
-        );
-      }
+    const recipients = await User.find({
+      role: { $in: recipientRoles },
+      _id: { $ne: req.user.id },
+    }).select("_id");
+
+    if (recipients.length > 0) {
+      await Notification.insertMany(
+        recipients.map((user) => ({
+          recipient: user._id,
+          title: "New Quiz Available",
+          message: `A new quiz "${quiz.title}" is now available.`,
+          relatedQuiz: quiz._id,
+        }))
+      );
     }
+  } catch (notificationError) {
+    console.error(
+      "New quiz notification error:",
+      notificationError.message
+    );
+  }
+}
 
     return res.status(201).json({
       message: "Quiz created successfully.",
@@ -605,28 +613,63 @@ export const deleteQuiz = async (req, res) => {
 
     await quiz.save();
 
-    // Notify students and admins about deletion.
-    try {
-      const recipients = await User.find({
-        role: { $in: ["student", "admin"] },
-      }).select("_id");
+   // Notify recipients about quiz deletion.
+try {
+  const students = await User.find({
+    role: "student",
+    _id: { $ne: req.user.id },
+  }).select("_id");
 
-      if (recipients.length > 0) {
-        await Notification.insertMany(
-          recipients.map((user) => ({
-            recipient: user._id,
-            title: "Quiz Deleted",
-            message: `The quiz "${quiz.title}" has been deleted.`,
-            relatedQuiz: quiz._id,
-          }))
-        );
-      }
-    } catch (notificationError) {
-      console.error(
-        "Quiz deletion notification error:",
-        notificationError.message
-      );
+  let recipients = [...students];
+
+  if (req.user.role === "admin") {
+    // Admin deletes a Teacher's quiz:
+    // Notify Students + that quiz's Teacher.
+    const quizTeacher = await User.findOne({
+      _id: quiz.createdBy,
+      role: "teacher",
+    }).select("_id");
+
+    if (quizTeacher) {
+      recipients.push(quizTeacher);
     }
+  } else if (req.user.role === "teacher") {
+    // Teacher deletes own quiz:
+    // Preserve existing Students + Admins notification.
+    const admins = await User.find({
+      role: "admin",
+      _id: { $ne: req.user.id },
+    }).select("_id");
+
+    recipients.push(...admins);
+  }
+
+  // Remove duplicate recipients.
+  const uniqueRecipients = [
+    ...new Map(
+      recipients.map((user) => [
+        user._id.toString(),
+        user,
+      ])
+    ).values(),
+  ];
+
+  if (uniqueRecipients.length > 0) {
+    await Notification.insertMany(
+      uniqueRecipients.map((user) => ({
+        recipient: user._id,
+        title: "Quiz Deleted",
+        message: `The quiz "${quiz.title}" has been deleted.`,
+        relatedQuiz: quiz._id,
+      }))
+    );
+  }
+} catch (notificationError) {
+  console.error(
+    "Quiz deletion notification error:",
+    notificationError.message
+  );
+}
 
     return res.status(200).json({
       message:

@@ -4615,3 +4615,67 @@ main.profile-page {
   border-color: #334155 !important;
   color: #cbd5e1 !important;
 }
+/* =========================================
+   MINIMAL MOBILE UI FIX (NO EXISTING CHANGES)
+========================================= */
+.dashboard-page,
+.dashboard-layout,
+.dashboard-main {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+@media (max-width: 850px) {
+  .dashboard-sidebar {
+    position: relative;
+    z-index: 20;
+    max-width: 100%;
+  }
+
+  .dashboard-topbar {
+    position: relative;
+    z-index: 30;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .dashboard-topbar > div:first-child {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .topbar-actions {
+    flex-shrink: 0;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 650px) {
+  .dashboard-topbar {
+    gap: 8px;
+    padding: 7px 10px;
+  }
+
+  .dashboard-topbar .topbar-label {
+    display: none;
+  }
+
+  .dashboard-topbar h2 {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 13px;
+  }
+
+  .theme-toggle-button {
+    padding: 0 8px;
+    min-width: 0;
+  }
+
+  .notification-panel {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: none;
+  }
+}

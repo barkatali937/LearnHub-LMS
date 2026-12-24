@@ -2,7 +2,7 @@
 
 A Role-Based Learning Management System built using the MERN Stack.
 
-LearnHub LMS is an institute-oriented web application designed to help educational institutes manage students, teachers, learning tasks, submissions, and academic progress through a centralized platform.
+LearnHub LMS is an institute-oriented web application designed to help educational institutes manage students, teachers, learning tasks, quizzes, submissions, and academic progress through a centralized platform.
 
 ## Features
 
@@ -10,40 +10,58 @@ LearnHub LMS is an institute-oriented web application designed to help education
 - Secure user login and registration.
 - Three roles: Admin, Teacher, and Student.
 - JWT-based authentication.
-- Protected routes and role-based access.
-- Students can register through the public registration page.
-- Teacher accounts are managed by Admin.
+- Protected routes and role-based access control.
+- Public student registration.
+- Teacher accounts managed by Admin.
 
 ### 2. Admin Dashboard
 - Manage students and teachers.
 - Create and manage teacher accounts.
 - Manage learning domains.
-- Monitor tasks and submissions.
+- Manage learning tasks and quizzes.
+- Monitor submissions and quiz results.
 - Manage user accounts and access status.
 
 ### 3. Teacher Dashboard
 - Create, edit, and delete learning tasks.
 - Assign tasks to students.
 - Organize tasks by domain and difficulty level.
-- View student submissions.
+- Create and manage quizzes.
+- View student submissions and quiz results.
 - Review submissions, assign marks, and provide feedback.
+- Monitor student performance.
 
 ### 4. Student Dashboard
-- View available learning tasks.
+- View available learning tasks and quizzes.
 - Filter tasks by domain and difficulty level.
 - Submit answers using text or file uploads.
-- Resubmit tasks when required.
+- Resubmit tasks when permitted.
+- Attempt quizzes with a time limit.
+- View quiz scores and answer reviews.
+- Track academic progress.
 - View submission status, marks, and teacher feedback.
-- Access personal submission records.
+- Access personal submission and quiz attempt records.
 
-### 5. Additional Features
+### 5. Quiz Management
+- Create quizzes with multiple-choice questions.
+- Four options per question.
+- Beginner, Intermediate, and Advanced difficulty levels.
+- Time-limited quiz attempts.
+- Automatic evaluation and score calculation.
+- Configurable quiz retakes.
+- Activate, deactivate, edit, and delete quizzes.
+- View student quiz attempts and results.
+
+### 6. Additional Features
 - Beginner, Intermediate, and Advanced task levels.
+- Learning domains and task organization.
 - Profile management and profile photo upload.
 - Password change functionality.
 - Light Mode and Dark Mode.
 - Notification system with toast messages.
 - Responsive user interface.
-- Submission history management.
+- Submission and quiz history management.
+- Student progress and performance statistics.
 
 ## Technologies Used
 
@@ -54,6 +72,7 @@ LearnHub LMS is an institute-oriented web application designed to help education
 - HTML5
 - CSS3
 - Tailwind CSS
+- DaisyUI
 
 ### Backend
 - Node.js
@@ -79,23 +98,30 @@ LearnHub/
 │   ├── middleware/
 │   ├── models/
 │   ├── routes/
+│   ├── scripts/
 │   ├── uploads/
+│   ├── .env
+│   ├── package.json
 │   └── server.js
 │
 ├── frontend/
 │   ├── public/
-│   └── src/
-│       ├── components/
-│       ├── context/
-│       ├── pages/
-│       ├── App.jsx
-│       └── index.css
+│   ├── src/
+│   │   ├── components/
+│   │   ├── context/
+│   │   ├── pages/
+│   │   ├── api.js
+│   │   ├── App.jsx
+│   │   ├── index.css
+│   │   └── main.jsx
+│   ├── index.html
+│   ├── package.json
+│   ├── tailwind.config.js
+│   └── vite.config.js
 │
 ├── .gitignore
 └── README.md
 ```
-
-*Note: Update the folder structure above if your actual project folders differ.*
 
 ## Installation and Setup
 
@@ -126,7 +152,7 @@ MONGO_URI=your_mongodb_connection_string
 JWT_SECRET=your_secret_key
 ```
 
-Add any other environment variables required by your backend configuration.
+Add any additional environment variables required by your backend configuration.
 
 Start the backend:
 
@@ -154,19 +180,21 @@ http://localhost:5173
 
 | Role | Responsibilities |
 |---|---|
-| Admin | Manage users, teachers, domains, tasks, and submissions |
-| Teacher | Create tasks, review submissions, assign marks and feedback |
-| Student | View tasks, submit work, and track academic progress |
+| Admin | Manage users, teachers, domains, tasks, quizzes, and submissions |
+| Teacher | Create tasks and quizzes, review submissions, assign marks, and provide feedback |
+| Student | View tasks, submit work, attempt quizzes, and track academic progress |
 
 ## Database
 
-LearnHub LMS uses MongoDB for storing application data.
+LearnHub LMS uses MongoDB with Mongoose for database management.
 
 Main database models include:
 - User
 - Domain
 - Task
 - Submission
+- Quiz
+- QuizAttempt
 - Notification
 
 ## Security
@@ -179,19 +207,69 @@ Main database models include:
 ## Future Enhancements
 - Email notifications.
 - Advanced learning analytics.
-- Additional assessment features.
 - Institute branding and customization.
+- Additional reporting features.
 
 ## Developer
 
-**Barkat Ali Shaikh**
+**Barkat Ali Hajrat Ali Shaikh**
 
 TY B.Sc. Computer Science  
 CHM College  
 University of Mumbai
 
-## Project
+## Project Information
 
-**LearnHub – Learning Management System**
+**Project Name:** LearnHub – Learning Management System
 
-Developed as part of the On-the-Job Training (OJT) project.
+**Project Type:** On-the-Job Training (OJT)
+
+**Developed Using:** MERN Stack
+
+## Screenshots
+
+### Landing & Authentication
+| Landing Page | Sign In |
+| :---: | :---: |
+| ![Landing Page](Screen_shots/homepage.png) | ![Sign In](Screen_shots/loginpage.png) |
+
+### Admin Panel
+| Admin Dashboard | Manage Domains |
+| :---: | :---: |
+| ![Admin Dashboard](Screen_shots/admin_dashboard.png) | ![Manage Domains](Screen_shots/domain_manage.png) |
+
+| Quizzes |
+| :---: |
+| ![Quizzes](Screen_shots/quizzes.png) |
+
+### Student Portal & Assessment
+| Question Navigator | Online Examination |
+| :---: | :---: |
+| ![Question Navigator](Screen_shots/quiz_Q.png) | ![Online Examination](Screen_shots/quiz_test.png) |
+
+| Quiz Result & Review | Submission & Quiz History |
+| :---: | :---: |
+| ![Quiz Result & Review](Screen_shots/result_review.png) | ![Submission & Quiz History](Screen_shots/student_history.png) |
+
+| My Profile |
+| :---: |
+| ![My Profile](Screen_shots/profile.png) |
+
+### Admin Panel
+| Manage Users | Manage Tasks |
+| :---: | :---: |
+| ![Manage Users](Screen_shots/users_management.png) | ![Manage Tasks](Screen_shots/task_manage.png) |
+
+### Student Portal & Tasks
+| My Progress | Available Tasks |
+| :---: | :---: |
+| ![My Progress](Screen_shots/student_progress.png) | ![Available Tasks](Screen_shots/student_tasks.png) |
+
+| Task Submission Form |
+| :---: |
+| ![Task Submission Form](Screen_shots/task_form.png) |
+
+### Teacher Panel
+| Student Submissions | Student Performance |
+| :---: | :---: |
+| ![Student Submissions](Screen_shots/submission_review.png) | ![Student Performance](Screen_shots/student_performance.png) |
