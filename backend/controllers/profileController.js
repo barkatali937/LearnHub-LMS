@@ -112,7 +112,7 @@ export const changePassword = async (req, res) => {
   }
 };
 
-// Upload Profile Image
+
 export const uploadProfileImage = async (req, res) => {
   try {
     if (!req.file) {
@@ -129,7 +129,11 @@ export const uploadProfileImage = async (req, res) => {
       });
     }
 
-    user.profileImage = `/uploads/${req.file.filename}`;
+    const imageBase64 = req.file.buffer.toString("base64");
+
+    user.profileImage = `data:${req.file.mimetype};base64,${imageBase64}`;
+    user.profileImageMimeType = req.file.mimetype;
+
     await user.save();
 
     const safeUser = await User.findById(user._id).select("-password");

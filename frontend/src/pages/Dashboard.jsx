@@ -1695,7 +1695,7 @@ const highestQuizScore =
               <div className="sidebar-avatar">
                 {user?.profileImage ? (
                   <img
-                    src={`${API_BASE_URL}${user.profileImage}`}
+                    src={user.profileImage}
                     alt="Profile"
                   />
                 ) : (
@@ -1895,7 +1895,7 @@ const highestQuizScore =
                 <div className="topbar-avatar">
                   {user?.profileImage ? (
                     <img
-                      src={`${API_BASE_URL}${user.profileImage}`}
+                      src={user.profileImage}
                       alt="Profile"
                     />
                   ) : (
@@ -2411,7 +2411,7 @@ const highestQuizScore =
                                 <div className="managed-user-name">
                                   {item.profileImage ? (
                                     <img
-                                      src={`${API_BASE_URL}${item.profileImage}`}
+                                      src={item.profileImage}
                                       alt={item.name}
                                     />
                                   ) : (
@@ -2548,7 +2548,7 @@ const highestQuizScore =
                                 <div className="managed-user-name">
                                   {item.profileImage ? (
                                     <img
-                                      src={`${API_BASE_URL}${item.profileImage}`}
+                                      src={item.profileImage}
                                       alt={item.name}
                                     />
                                   ) : (
@@ -2642,7 +2642,7 @@ const highestQuizScore =
                       <div className="user-details-header">
                         {selectedTeacher.profileImage ? (
                           <img
-                            src={`${API_BASE_URL}${selectedTeacher.profileImage}`}
+                            src={selectedTeacher.profileImage}
                             alt={selectedTeacher.name}
                           />
                         ) : (
@@ -2739,7 +2739,7 @@ const highestQuizScore =
                               <td>
                                 <div className="managed-user-name">
                                   {item.profileImage ? (
-                                    <img src={`${API_BASE_URL}${item.profileImage}`} alt={item.name} />
+                                    <img src={item.profileImage} alt={item.name} />
                                   ) : (
                                     <span className="managed-user-avatar">{item.name?.charAt(0).toUpperCase()}</span>
                                   )}
@@ -2821,7 +2821,7 @@ const highestQuizScore =
                       <div className="user-details-header">
                         {selectedStudent.profileImage ? (
                           <img
-                            src={`${API_BASE_URL}${selectedStudent.profileImage}`}
+                            src={selectedStudent.profileImage}
                             alt={selectedStudent.name}
                           />
                         ) : (

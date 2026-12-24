@@ -218,11 +218,7 @@ function Profile() {
             <div className="profile-summary-avatar">
               {preview ? (
                 <img
-                  src={
-  preview.startsWith("blob:")
-    ? preview
-    : `${API_BASE_URL}${preview}`
-}
+                 src={preview}
                   alt="Profile"
                 />
               ) : (
@@ -262,11 +258,7 @@ function Profile() {
                 <div className="profile-photo-preview">
                   {preview ? (
                     <img
-                      src={
-                        preview.startsWith("blob:")
-                          ? preview
-                          : `${API}${preview}`
-                      }
+                     src={preview}
                       alt="Profile"
                     />
                   ) : (
