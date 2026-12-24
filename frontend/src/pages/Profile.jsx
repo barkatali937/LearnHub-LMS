@@ -219,10 +219,10 @@ function Profile() {
               {preview ? (
                 <img
                   src={
-                    preview.startsWith("blob:")
-                      ? preview
-                      : `${API}${preview}`
-                  }
+  preview.startsWith("blob:")
+    ? preview
+    : `${API_BASE_URL}${preview}`
+}
                   alt="Profile"
                 />
               ) : (
