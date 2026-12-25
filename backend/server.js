@@ -14,6 +14,8 @@ import submissionRoutes from "./routes/submissionRoutes.js";
 import profileRoutes from "./routes/profileRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
 import quizRoutes from "./routes/quizRoutes.js";
+import badgeRoutes from "./routes/badgeRoutes.js";
+import { checkStreakReminders } from "./utils/streakReminderService.js";
 
 dotenv.config();
 
@@ -50,6 +52,7 @@ app.use("/api/submissions", submissionRoutes);
 app.use("/api/profile", profileRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/quizzes", quizRoutes);
+app.use("/api/badges", badgeRoutes);
 
 app.get("/", (req, res) => {
   res.json({ message: "LearnHub LMS Backend is running!" });
@@ -77,6 +80,12 @@ const startServer = async () => {
         "MONGODB_URI is not set. Starting without database connection."
       );
     }
+    // Start automatic learning streak reminder checker
+    checkStreakReminders();
+
+    setInterval(() => {
+      checkStreakReminders();
+    }, 5 * 60 * 1000);
 
     app.listen(PORT, () => {
       console.log(`Server running at http://localhost:${PORT}`);

@@ -98,6 +98,9 @@ function Dashboard({ role }) {
   const [quizAttemptsError, setQuizAttemptsError] = useState("");
   const [quizAttemptsForProgress, setQuizAttemptsForProgress] = useState([]);
   const [clearingHistory, setClearingHistory] = useState(false);
+  const [studentBadges, setStudentBadges] = useState([]);
+  const [badgesLoading, setBadgesLoading] = useState(false);
+  const [badgesError, setBadgesError] = useState("");
 
   const dashboardData = {
     admin: {
@@ -172,6 +175,7 @@ function Dashboard({ role }) {
       { label: "Overview", icon: "⌂", target: "overview" },
       { label: "My Progress", icon: "▥", target: "progress" },
       { label: "Quizzes", icon: "📝", target: "quizzes" },
+      { label: "Achievements & Badges", icon: "🏆", target: "achievements" },
       { label: "Available Tasks", icon: "▤", target: "tasks" },
       { label: "Your Records", icon: "▧", target: "records" },
     ],
@@ -758,6 +762,7 @@ function Dashboard({ role }) {
       setSelectedFile(null);
 
       await fetchStudentSubmissions();
+      await fetchStudentBadges();
     } catch (err) {
       const errorMessage = err.message || "Submission failed.";
       setSubmissionMessage(errorMessage);
@@ -782,6 +787,31 @@ function Dashboard({ role }) {
       setSubmissions(result.submissions || []);
     } catch (err) {
       console.error("Student submissions error:", err);
+    }
+  };
+
+  const fetchStudentBadges = async () => {
+    if (role !== "student" || !token) return;
+
+    setBadgesLoading(true);
+    setBadgesError("");
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/badges`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to load achievements.");
+      }
+
+      setStudentBadges(result.badges || []);
+    } catch (err) {
+      setBadgesError(err.message || "Unable to load achievements.");
+    } finally {
+      setBadgesLoading(false);
     }
   };
 
@@ -856,6 +886,14 @@ function Dashboard({ role }) {
   // Student Registration
   if (title.includes("student registered")) {
     return "manage-students";
+  }
+
+   // Achievement / Badge Notifications
+  if (
+    title.includes("badge") ||
+    title.includes("achievement")
+  ) {
+    return "achievements";
   }
 
   // Quiz Notifications
@@ -1274,6 +1312,12 @@ function Dashboard({ role }) {
   fetchQuizProgress();
 }, [role, token]);
 
+
+  useEffect(() => {
+    if (role !== "student" || !token) return;
+    fetchStudentBadges();
+  }, [role, token]);
+
   useEffect(() => {
     const fetchUsers = async () => {
       if (role !== "admin" || !token) return;
@@ -1595,6 +1639,84 @@ const highestQuizScore =
       )
     : 0;
 
+  // Daily learning activity is based on task submissions and completed quizzes.
+  const getLocalDateKey = (value) => {
+    if (!value) return null;
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return null;
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  };
+
+  const activityDateKeys = [
+    ...submissions.map((item) => getLocalDateKey(item.submittedAt || item.createdAt)),
+    ...quizAttemptsForProgress
+      .filter((item) => item.status === "submitted")
+      .map((item) => getLocalDateKey(item.submittedAt || item.createdAt)),
+  ].filter(Boolean);
+
+  const activityDateSet = new Set(activityDateKeys);
+  const today = new Date();
+  const todayKey = getLocalDateKey(today);
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const yesterdayKey = getLocalDateKey(yesterday);
+
+  const sortedActivityDates = [...activityDateSet].sort();
+  const latestActivityKey = sortedActivityDates[sortedActivityDates.length - 1];
+  const streakAnchorKey =
+    latestActivityKey === todayKey || latestActivityKey === yesterdayKey
+      ? latestActivityKey
+      : null;
+
+  let currentLearningStreak = 0;
+  if (streakAnchorKey) {
+    const cursor = new Date(`${streakAnchorKey}T12:00:00`);
+    while (activityDateSet.has(getLocalDateKey(cursor))) {
+      currentLearningStreak += 1;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+  }
+
+  let longestLearningStreak = 0;
+  let runningLearningStreak = 0;
+  let previousActivityDate = null;
+
+  sortedActivityDates.forEach((dateKey) => {
+    const currentDate = new Date(`${dateKey}T12:00:00`);
+    if (previousActivityDate) {
+      const dayDifference = Math.round(
+        (currentDate - previousActivityDate) / 86400000
+      );
+      runningLearningStreak =
+        dayDifference === 1 ? runningLearningStreak + 1 : 1;
+    } else {
+      runningLearningStreak = 1;
+    }
+    longestLearningStreak = Math.max(
+      longestLearningStreak,
+      runningLearningStreak
+    );
+    previousActivityDate = currentDate;
+  });
+
+  const weekStart = new Date(today);
+  weekStart.setHours(12, 0, 0, 0);
+  weekStart.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+
+  const weeklyLearningDays = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(weekStart);
+    date.setDate(weekStart.getDate() + index);
+    return {
+      label: ["M", "T", "W", "T", "F", "S", "S"][index],
+      dateKey: getLocalDateKey(date),
+      isToday: getLocalDateKey(date) === todayKey,
+      isActive: activityDateSet.has(getLocalDateKey(date)),
+    };
+  });
+
   const studentPerformance = Object.values(
     submissions.reduce((result, submission) => {
       const studentId = submission.student?._id || submission.student;
@@ -1679,6 +1801,9 @@ const highestQuizScore =
                     });
                   } else {
                     setActiveMenu(item.target);
+                    if (item.target === "achievements") {
+                      fetchStudentBadges();
+                    }
                   }
                 }}
               >
@@ -3542,6 +3667,181 @@ const highestQuizScore =
                 <Quizzes embedded />
               </section>
             )}
+
+            {role === "student" && (
+  <section className="student-tasks achievements-section" id="achievements">
+    <div className="tasks-heading achievements-heading">
+      <div>
+        <span className="eyebrow">YOUR MILESTONES</span>
+        <h2>Achievements &amp; Badges</h2>
+        <p>Celebrate your learning journey and unlock new milestones.</p>
+      </div>
+      <span className="task-count">
+        {studentBadges.filter((badge) => badge.earned).length} / {studentBadges.length} Earned
+      </span>
+    </div>
+
+    {badgesLoading ? (
+      <div className="task-empty">
+        <p>Loading your achievements...</p>
+      </div>
+    ) : badgesError ? (
+      <div className="task-empty">
+        <h3>Unable to load achievements</h3>
+        <p>{badgesError}</p>
+        <button type="button" className="task-details-button" onClick={fetchStudentBadges}>
+          Try Again
+        </button>
+      </div>
+    ) : (
+      <>
+        <section className="learning-streak-panel" aria-label="Daily learning streak">
+          <div className="learning-streak-main">
+            <div className="learning-streak-symbol">🔥</div>
+            <div className="learning-streak-copy">
+              <span className="learning-streak-eyebrow">YOUR DAILY STREAK</span>
+              <div className="learning-streak-number">
+                {currentLearningStreak} <span>{currentLearningStreak === 1 ? "day" : "days"}</span>
+              </div>
+              <p>
+                {currentLearningStreak > 0
+                  ? "Great work! Keep your learning momentum going."
+                  : "Complete a task or quiz today to start your streak."}
+              </p>
+            </div>
+          </div>
+
+          <div className="learning-streak-side">
+            <div className="learning-streak-best">
+              <span>🏅</span>
+              <div>
+                <strong>{longestLearningStreak} days</strong>
+                <small>Longest streak</small>
+              </div>
+            </div>
+            <div className="learning-week">
+              <div className="learning-week-heading">
+                <strong>This week</strong>
+                <span>{weeklyLearningDays.filter((day) => day.isActive).length}/7 active</span>
+              </div>
+              <div className="learning-week-days">
+                {weeklyLearningDays.map((day, index) => (
+                  <div className="learning-week-day" key={`${day.dateKey}-${index}`}>
+                    <span className={`learning-week-dot ${day.isActive ? "active" : ""} ${day.isToday ? "today" : ""}`}>
+                      {day.isActive ? "✓" : ""}
+                    </span>
+                    <small>{day.label}</small>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div className="task-grid progress-stats-grid achievements-stats">
+          <article className="task-card progress-stat-card stat-green">
+            <div className="stat-card-top">
+              <span className="stat-icon">🏆</span>
+              <span className="stat-label">BADGES EARNED</span>
+            </div>
+            <h2>{studentBadges.filter((badge) => badge.earned).length}</h2>
+            <p>Achievements unlocked</p>
+          </article>
+
+          <article className="task-card progress-stat-card stat-blue">
+            <div className="stat-card-top">
+              <span className="stat-icon">🎯</span>
+              <span className="stat-label">BADGES LOCKED</span>
+            </div>
+            <h2>{studentBadges.filter((badge) => !badge.earned).length}</h2>
+            <p>Milestones waiting to be unlocked</p>
+          </article>
+        </div>
+
+        <div className="achievements-subheading">
+          <div>
+            <span className="eyebrow">YOUR COLLECTION</span>
+            <h3>Badges &amp; Milestones</h3>
+          </div>
+          <span>{studentBadges.filter((badge) => badge.earned).length} unlocked</span>
+        </div>
+
+        {studentBadges.length === 0 ? (
+          <div className="task-empty">
+            <h3>No achievements available</h3>
+            <p>Your badges will appear here as you make progress.</p>
+          </div>
+        ) : (
+          <div className="task-grid achievements-grid">
+            {studentBadges.map((badge) => (
+              <article
+                className={`task-card achievement-card ${badge.earned ? "achievement-earned" : "achievement-locked"}`}
+                key={badge.badgeId}
+              >
+                <div className="achievement-card-top">
+                  <span className={`achievement-status ${badge.earned ? "earned" : "locked"}`}>
+                    <span className="status-dot"></span>
+                    {badge.earned ? "Earned" : "In Progress"}
+                  </span>
+                  <span className="achievement-lock">
+                    {badge.earned ? "✓" : "🔒"}
+                  </span>
+                </div>
+
+                <div className="achievement-main">
+                  <div className={`achievement-icon ${badge.earned ? "unlocked" : "locked"}`}>
+                    {badge.icon}
+                  </div>
+                  <div className="achievement-info">
+                    <h3>{badge.name}</h3>
+                    <p>{badge.description}</p>
+                  </div>
+                </div>
+
+                {badge.earned && badge.earnedAt ? (
+                  <div className="achievement-earned-date">
+                    <span>✓</span>
+                    Earned on {formatDate(badge.earnedAt)}
+                  </div>
+                ) : (
+                  <div className="achievement-progress">
+                    <div className="achievement-progress-info">
+                      <span>Progress</span>
+                      <strong>{badge.currentProgress ?? 0} / {badge.target ?? 1}</strong>
+                    </div>
+                    <div
+                      className="achievement-progress-track"
+                      role="progressbar"
+                      aria-label={`${badge.name} progress`}
+                      aria-valuemin={0}
+                      aria-valuemax={badge.target ?? 1}
+                      aria-valuenow={badge.currentProgress ?? 0}
+                    >
+                      <div
+                        className="achievement-progress-fill"
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            Math.max(0, badge.progressPercent ?? (
+                              ((badge.currentProgress ?? 0) / (badge.target || 1)) * 100
+                            ))
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                    <span className="achievement-remaining">
+                      {Math.max(0, (badge.target ?? 1) - (badge.currentProgress ?? 0))} more to unlock
+                    </span>
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
+      </>
+    )}
+  </section>
+)}
 
             {role === "student" && (
               <section className="student-tasks" id="tasks">

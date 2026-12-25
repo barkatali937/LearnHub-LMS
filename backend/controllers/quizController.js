@@ -5,6 +5,7 @@ import QuizAttempt from "../models/QuizAttempt.js";
 import Domain from "../models/Domain.js";
 import User from "../models/User.js";
 import Notification from "../models/Notification.js";
+import { refreshStudentBadges } from "../utils/badgeService.js";
 
 // Validate quiz data
 const validateQuizData = async (data) => {
@@ -169,7 +170,30 @@ const finalizeQuizAttempt = async (
   attempt.status = "submitted";
   attempt.submittedAt = submittedAt;
 
-  await attempt.save();
+    await attempt.save();
+
+  // Update Daily Learning Streak Activity
+  try {
+    await User.findByIdAndUpdate(attempt.student, {
+      $set: {
+        lastLearningActivityAt: submittedAt,
+        streakReminder22SentAt: null,
+        streakReminder23SentAt: null,
+      },
+    });
+  } catch (streakError) {
+    console.error(
+      "Quiz streak activity update error:",
+      streakError.message
+    );
+  }
+
+  // Automatically award eligible quiz badges.
+  try {
+    await refreshStudentBadges(attempt.student);
+  } catch (badgeError) {
+    console.error("Quiz badge awarding error:", badgeError.message);
+  }
 
   return {
     attemptId: attempt._id,

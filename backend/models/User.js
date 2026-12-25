@@ -38,6 +38,35 @@ const userSchema = new mongoose.Schema(
       default: "",
     },
 
+    earnedBadges: [
+      {
+        badgeId: {
+          type: String,
+          required: true,
+        },
+        earnedAt: {
+          type: Date,
+          default: Date.now,
+        },
+      },
+    ],
+
+    // Daily Learning Streak
+    lastLearningActivityAt: {
+      type: Date,
+      default: null,
+    },
+
+    streakReminder22SentAt: {
+      type: Date,
+      default: null,
+    },
+
+    streakReminder23SentAt: {
+      type: Date,
+      default: null,
+    },
+
     isActive: {
       type: Boolean,
       default: true,

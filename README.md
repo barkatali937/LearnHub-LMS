@@ -41,6 +41,9 @@ LearnHub LMS is an institute-oriented web application designed to help education
 - Track academic progress.
 - View submission status, marks, and teacher feedback.
 - Access personal submission and quiz attempt records.
+- Track daily learning streaks.
+- View earned and locked achievements and badges.
+- Monitor progress toward upcoming achievements.
 
 ### 5. Quiz Management
 - Create quizzes with multiple-choice questions.
@@ -52,7 +55,26 @@ LearnHub LMS is an institute-oriented web application designed to help education
 - Activate, deactivate, edit, and delete quizzes.
 - View student quiz attempts and results.
 
-### 6. Additional Features
+### 6. Achievements & Badges
+- Student-only achievement and badge system.
+- Task-based achievements for completing different tasks.
+- Quiz-based achievements for completing different quizzes.
+- Special Perfect Score badge for achieving 100% in a quiz.
+- Display earned and locked badges.
+- Show progress toward locked achievements.
+- Record achievement unlock dates.
+- Preserve achievement progress when students clear their history.
+
+### 7. Daily Learning Streak
+- Track daily learning activity through task submissions and completed quizzes.
+- Display current learning streak and longest streak.
+- Weekly activity tracker.
+- Automatic streak reminder notifications.
+- First reminder after 22 hours of inactivity.
+- Final reminder after 23 hours of inactivity.
+- Reset reminder tracking when a new learning activity is completed.
+
+### 8. Additional Features
 - Beginner, Intermediate, and Advanced task levels.
 - Learning domains and task organization.
 - Profile management and profile photo upload.
@@ -62,6 +84,8 @@ LearnHub LMS is an institute-oriented web application designed to help education
 - Responsive user interface.
 - Submission and quiz history management.
 - Student progress and performance statistics.
+- Clear History option for student records without deleting stored academic records.
+- Separate student and teacher/admin visibility of historical records.
 
 ## Technologies Used
 
@@ -100,6 +124,7 @@ LearnHub/
 │   ├── routes/
 │   ├── scripts/
 │   ├── uploads/
+│   ├── utils/
 │   ├── .env
 │   ├── package.json
 │   └── server.js
@@ -182,7 +207,7 @@ http://localhost:5173
 |---|---|
 | Admin | Manage users, teachers, domains, tasks, quizzes, and submissions |
 | Teacher | Create tasks and quizzes, review submissions, assign marks, and provide feedback |
-| Student | View tasks, submit work, attempt quizzes, and track academic progress |
+| Student | View tasks, submit work, attempt quizzes, track progress, streaks, and achievements |
 
 ## Database
 
@@ -196,6 +221,8 @@ Main database models include:
 - Quiz
 - QuizAttempt
 - Notification
+
+The User model also stores student achievement records and learning streak reminder tracking information.
 
 ## Security
 - JWT-based authentication.

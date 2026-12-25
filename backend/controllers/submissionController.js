@@ -5,6 +5,7 @@ import Notification from "../models/Notification.js";
 import User from "../models/User.js";
 import mongoose from "mongoose";
 import QuizAttempt from "../models/QuizAttempt.js";
+import { refreshStudentBadges } from "../utils/badgeService.js";
 
 // Submit or Resubmit Task
 export const createSubmission = async (req, res) => {
@@ -46,8 +47,6 @@ export const createSubmission = async (req, res) => {
         ? req.file.filename
         : existingSubmission?.file || "",
       submittedAt: new Date(),
-
-      // Make the record visible again after resubmission.
       hiddenFromStudent: false,
       historyHiddenAt: null,
     };
@@ -63,6 +62,32 @@ export const createSubmission = async (req, res) => {
         student: studentId,
         ...submissionData,
       });
+    }
+
+    // Update Daily Learning Streak Activity
+    try {
+      await User.findByIdAndUpdate(studentId, {
+        $set: {
+          lastLearningActivityAt: new Date(),
+          streakReminder22SentAt: null,
+          streakReminder23SentAt: null,
+        },
+      });
+    } catch (streakError) {
+      console.error(
+        "Learning streak activity update error:",
+        streakError.message
+      );
+    }
+
+    // Automatically award eligible task badges.
+    try {
+      await refreshStudentBadges(studentId);
+    } catch (badgeError) {
+      console.error(
+        "Task badge awarding error:",
+        badgeError.message
+      );
     }
 
     const isResubmission = Boolean(existingSubmission);
@@ -226,7 +251,8 @@ export const clearSubmissionHistory = async (req, res) => {
     );
 
     return res.status(200).json({
-      message: "Submission History and Quiz Attempt History cleared from your view.",
+      message:
+        "Submission History and Quiz Attempt History cleared from your view.",
       hiddenSubmissions: submissionResult.modifiedCount,
       hiddenQuizAttempts: quizAttemptResult.modifiedCount,
     });
@@ -298,7 +324,8 @@ export const reviewSubmission = async (req, res) => {
       taskTeacherId !== req.user.id
     ) {
       return res.status(403).json({
-        message: "You can only review submissions for your own tasks.",
+        message:
+          "You can only review submissions for your own tasks.",
       });
     }
 
@@ -313,37 +340,37 @@ export const reviewSubmission = async (req, res) => {
 
     await submission.save();
 
-    // Create or update the review notification for this submission.
-try {
-  await Notification.findOneAndUpdate(
-    {
-      recipient: submission.student,
-      relatedSubmission: submission._id,
-      title: "Submission Reviewed",
-    },
-    {
-      $set: {
-        message: `Your submission for "${taskTitle}" has been reviewed. Marks: ${submission.marks}/100.`,
-        isRead: false,
-      },
-      $setOnInsert: {
-        recipient: submission.student,
-        relatedSubmission: submission._id,
-        title: "Submission Reviewed",
-      },
-    },
-    {
-      upsert: true,
-      new: true,
-      runValidators: true,
+    // Create or update the review notification.
+    try {
+      await Notification.findOneAndUpdate(
+        {
+          recipient: submission.student,
+          relatedSubmission: submission._id,
+          title: "Submission Reviewed",
+        },
+        {
+          $set: {
+            message: `Your submission for "${taskTitle}" has been reviewed. Marks: ${submission.marks}/100.`,
+            isRead: false,
+          },
+          $setOnInsert: {
+            recipient: submission.student,
+            relatedSubmission: submission._id,
+            title: "Submission Reviewed",
+          },
+        },
+        {
+          upsert: true,
+          new: true,
+          runValidators: true,
+        }
+      );
+    } catch (notificationError) {
+      console.error(
+        "Student review notification error:",
+        notificationError.message
+      );
     }
-  );
-} catch (notificationError) {
-  console.error(
-    "Student review notification error:",
-    notificationError.message
-  );
-}
 
     return res.status(200).json({
       message: "Submission reviewed successfully.",
@@ -353,7 +380,7 @@ try {
     console.error("Review submission error:", error.message);
 
     return res.status(500).json({
-      message: "Failed to review submission.",
+      message: "Failed to submit review.",
       error: error.message,
     });
   }
