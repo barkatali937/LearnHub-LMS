@@ -16,6 +16,7 @@ import notificationRoutes from "./routes/notificationRoutes.js";
 import quizRoutes from "./routes/quizRoutes.js";
 import badgeRoutes from "./routes/badgeRoutes.js";
 import { checkStreakReminders } from "./utils/streakReminderService.js";
+import { backfillStreakActivity } from "./utils/backfillStreakActivity.js";
 
 dotenv.config();
 
@@ -71,21 +72,27 @@ app.get("/api/protected", protect, (req, res) => {
 
 const PORT = process.env.PORT || 5000;
 
+
 const startServer = async () => {
   try {
     if (process.env.MONGODB_URI) {
       await connectDB();
+
+      // Populate last learning activity for existing students
+      await backfillStreakActivity();
+
+      // Start automatic learning streak reminder checker
+      checkStreakReminders();
+
+      setInterval(() => {
+        checkStreakReminders();
+      }, 5 * 60 * 1000);
     } else {
       console.warn(
         "MONGODB_URI is not set. Starting without database connection."
       );
     }
-    // Start automatic learning streak reminder checker
-    checkStreakReminders();
-
-    setInterval(() => {
-      checkStreakReminders();
-    }, 5 * 60 * 1000);
+    
 
     app.listen(PORT, () => {
       console.log(`Server running at http://localhost:${PORT}`);
@@ -95,5 +102,6 @@ const startServer = async () => {
     process.exit(1);
   }
 };
+
 
 startServer();
